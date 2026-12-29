@@ -4,11 +4,12 @@ import * as F from './libs.js';
 const app = F.initializeApp({ apiKey: 'AIzaSyDZlkLje8QsW6hpxkewBeccJj_dCgtj-Yg', authDomain: 'miw-nl1.firebaseapp.com', projectId: 'miw-nl1', appId: '1:381105286111:web:5892a1f285ce3f7151726a' });
 const auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: F.browserPopupRedirectResolver });
 const db = F.getFirestore(app), OWN = 'nl12:owner', KEY = 'nl12:ck', ls = { get: k => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k) } catch {} } };
+const V = new URL(import.meta.url).search; // เลขรุ่น กันเบราว์เซอร์หยิบไฟล์เก่าปนใหม่
 const main = document.getElementById('app'), nav = document.querySelector('.top nav');
 let NL, user, busy = false, dirty = false, tm = 0, note = '', bad = false, gen = 0;
 
 /* ---------- เปิดเนื้อหา: data.bin เข้ารหัสไว้ กุญแจอยู่ใน Firestore และให้เฉพาะบัญชีที่อนุญาต ---------- */
-const file = fetch('data.bin').then(r => { if (!r.ok) throw { code: 'network' }; return r.arrayBuffer(); }); file.catch(() => {});
+const file = fetch('data.bin' + V).then(r => { if (!r.ok) throw { code: 'network' }; return r.arrayBuffer(); }); file.catch(() => {});
 async function unlock(k) {
   const d = new Uint8Array(await file), raw = Uint8Array.from(atob(k), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
@@ -21,7 +22,7 @@ async function openSite() {
   if (t === null) { const s = await F.getDoc(F.doc(db, 'app', 'key')); k = s.data()?.k; t = await unlock(k); }
   if (g !== gen) return; ls.set(KEY, k);
   const s = document.createElement('script'); s.textContent = t; document.body.append(s);
-  await new Promise((ok, no) => { const a = document.createElement('script'); a.src = 'app.js'; a.onload = ok; a.onerror = () => no({ code: 'network' }); document.body.append(a); });
+  await new Promise((ok, no) => { const a = document.createElement('script'); a.src = 'app.js' + V; a.onload = ok; a.onerror = () => no({ code: 'network' }); document.body.append(a); });
   NL = window.NL; NL.paint = paint; nav.style.visibility = ''; NL.onSave(() => { if (!user) return; dirty = true; clearTimeout(tm); tm = setTimeout(quiet, 3000); });
 }
 function gate(msg = '', err = false, other = false) {
