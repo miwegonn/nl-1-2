@@ -31,18 +31,58 @@ const due=()=>Q.filter(q=>{const r=st(q.id);return r&&!r[2]});
   const id=await user.id();if(!id)return;const d=db.doc('data/users/'+id+'/main');const s=await d.get();
   if(s.exists)merge(s.data());else if(s.metadata&&s.metadata.fromCache)return;
   let tm=0;const put=()=>d.set({...NL.data(),t:Date.now()}).catch(()=>{});sinks.push(()=>{clearTimeout(tm);tm=setTimeout(put,2500)});put();NL.refresh()}catch(e){}})();
+/* ---------- แผนรายวัน: PLAN[วัน]=[[ระบบ,หัวข้อ,นาทีอ่าน(0=อ่านไปแล้ววันก่อน),[ข้อสอบ]]] ---------- */
+const PLAN=window.PLAN||[],P0=[2026,11,30],WD=['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'],MO=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const dayAt=i=>new Date(P0[0],P0[1],P0[2]+i),dm=i=>{const d=dayAt(i);return d.getDate()+' '+MO[d.getMonth()]},dl=i=>WD[dayAt(i).getDay()]+' '+dm(i);
+const today=()=>{const n=new Date();return Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(...P0))/864e5)};
+const RK=(c,t)=>'r:'+c+'-'+t,isRead=(c,t)=>S.b[RK(c,t)]>0,TT=(c,t)=>((SUM[c]||[]).find(x=>x.id===t)||{}).title||t;
+const left=x=>x[3].filter(i=>QM[i]&&!st(i)),needRead=x=>x[2]>0&&!isRead(x[0],x[1]),undone=x=>needRead(x)||left(x).length>0;
+const load=xs=>{let r=0,q=0,m=0;for(const x of xs){if(needRead(x)){r++;m+=x[2]}const n=left(x).length;q+=n;m+=n*2}return{r,q,m}};
+const ltxt=l=>[l.r?`อ่าน ${l.r} เรื่อง`:'',l.q?`ข้อสอบ ${l.q} ข้อ`:'',l.m?`ราว ${l.m} นาที`:''].filter(Boolean).join(' · ');
+// งานถึงวันนี้ของหัวข้อหนึ่ง (รวมที่ทบมา)
+const topicTodo=(c,t)=>{const o=[];PLAN.slice(0,Math.max(0,today())+1).forEach(d=>d.forEach(x=>{if(x[0]===c&&x[1]===t)o.push(...left(x))}));return o};
+const planRow=(x,i,j)=>{const n=left(x).length,d=!undone(x),rd=isRead(x[0],x[1]);return`<li class="${d?'dn':''}"><div><b>${esc(TT(x[0],x[1]))}${x[2]?'':' (ต่อ)'}</b><small>${esc(SH[x[0]]||'')}</small></div><span class="r"><a class="b ${rd?'did':''}" href="#read-${x[0]}-${x[1]}">${rd?'อ่านแล้ว':x[2]?`อ่าน ${x[2]} นาที`:'สรุป'}</a><button class="b ${n?'':'did'}" data-start="pd:${i}:${j}">${n?`ทำ ${n} ข้อ`:`ครบ ${x[3].length} ข้อ`}</button></span></li>`};
+const rowsOf=(i,only)=>PLAN[i].map((x,j)=>only&&!undone(x)?'':planRow(x,i,j)).join('');
+const BL=()=>(window.WEEKS||[]).slice(11).map((w,k)=>({...w,i:PLAN.length+k*7,go:k===0?['#redo','ไปหน้าทำซ้ำ']:k===1?['tx','ทำข้อการรักษา']:k===2?['er','ทำข้อฉุกเฉิน']:['#mock','ไปหน้า Mock']}));
+const blockAt=t=>BL().filter(b=>b.i<=t).pop();
+const goBtn=(g,y)=>g[0][0]==='#'?`<a class="b ${y}" href="${g[0]}">${g[1]}</a>`:`<button class="b ${y}" data-start="${g[0]}">${g[1]}</button>`;
+const backlog=t=>{const o=[];for(let i=0;i<Math.min(t,PLAN.length);i++)PLAN[i].forEach((x,j)=>{if(undone(x))o.push([x,i,j])});return o};
+// เรื่องถัดไปที่ต้องทำ เรียงจากงานค้างเก่าสุด
+const nextUp=()=>{const t=Math.max(0,today());for(let i=0;i<=Math.min(t,PLAN.length-1);i++)for(let j=0;j<PLAN[i].length;j++)if(undone(PLAN[i][j]))return[PLAN[i][j],i,j];return null};
+const nextBtn=y=>{const n=nextUp();if(!n)return'';const[x,i,j]=n;return needRead(x)?`<a class="b ${y}" href="#read-${x[0]}-${x[1]}">อ่านเรื่องถัดไป</a>`:`<button class="b ${y}" data-start="pd:${i}:${j}">ทำข้อสอบเรื่องถัดไป</button>`};
+function todayCard(){
+  const t=today(),last=PLAN.length-1;if(!PLAN.length||t>last+42)return'';
+  const bk=backlog(t),bl=bk.length?`<h3>ทบมาจากวันก่อน <span>${ltxt(load(bk.map(b=>b[0])))}</span></h3><ul class="pl">${bk.slice(0,6).map(b=>planRow(...b)).join('')}</ul>${bk.length>6?`<details class="more"><summary>อีก ${bk.length-6} เรื่องที่ค้าง</summary><ul class="pl">${bk.slice(6).map(b=>planRow(...b)).join('')}</ul></details>`:''}`:'';
+  const all='<p class="more"><a href="#plan">ดูตารางทุกวัน</a></p>';
+  if(t>last){const b=blockAt(t);return`<div class="sheet day"><h2>${dl(t)} <span>${esc(b.t)}</span></h2><div class="act">${goBtn(b.go,'')}</div>${bl}${all}</div>`}
+  const i=Math.max(0,t),l=load(PLAN[i]),ok=!l.q&&!l.r;
+  let h=`<div class="sheet day"><h2>${t<0?'เริ่มแผน':'วันนี้'} ${dl(i)} <span>${bl?'รวม '+ltxt(load([...bk.map(b=>b[0]),...PLAN[i]])):ok?'ครบแล้ว':ltxt(l)}</span></h2>${bl}${bl?`<h3>ของวันนี้ <span>${ok?'ครบแล้ว':ltxt(l)}</span></h3>`:''}<ul class="pl">${rowsOf(i)}</ul>`;
+  if(ok&&!bk.length){let k=i+1;while(k<=last&&!PLAN[k].some(undone))k++;if(k<=last)h+=`<details class="more"><summary>ทำล่วงหน้า ${dl(k)}</summary><ul class="pl">${rowsOf(k)}</ul></details>`}
+  return h+all+'</div>'}
+function plan(){
+  const t=today(),wk=[];PLAN.forEach((d,i)=>{const m=dayAt(i).getDay()===1;if(!i||m)wk.push([]);wk[wk.length-1].push(i)});
+  const op=new Set([...document.querySelectorAll('.wkd[open]')].map(e=>e.dataset.w)),first=!op.size;
+  app.innerHTML=`<div class="w pad"><h1>ตารางรายวัน</h1><p style="max-width:42em;color:var(--ink2)">อ่านสรุปแล้วทำข้อสอบเรื่องเดียวกันในวันนั้น วันละราว 50 นาที คิดจากข้อละ 2 นาที งานที่ทำไม่ครบจะไปขึ้นที่หน้าแรกของวันถัดไปจนกว่าจะเสร็จ</p>
+  ${wk.map((w,k)=>{const xs=w.flatMap(i=>PLAN[i]),l=load(xs),cur=w.includes(Math.max(0,t)),dn=w.filter(i=>!PLAN[i].some(undone)).length;return`<details class="tp wkd" data-w="${k}" ${(first?cur:op.has(''+k))?'open':''}><summary>${dm(w[0])} – ${dm(w[w.length-1])}<small>${dn===w.length?'ครบแล้ว':`เสร็จ ${dn}/${w.length} วัน`} · ${[...new Set(xs.map(x=>SH[x[0]]))].join(', ')}</small></summary>${w.map(i=>{const y=load(PLAN[i]),late=i<t&&(y.r||y.q);return`<section class="dy ${i===t?'now':''}"><h3>${dl(i)}${i===t?' วันนี้':''} <span class="${late?'late':''}">${y.r||y.q?(late?'ค้าง ':'')+ltxt(y):'ครบแล้ว'}</span></h3><ul class="pl">${rowsOf(i)}</ul></section>`}).join('')}</details>`}).join('')}
+  <h2 class="sec">ช่วงทบทวน</h2><div class="sys" style="display:block">${BL().map(b=>`<div><span><b>${esc(b.t)}</b><small>${dm(b.i)} – ${dm(Math.min(b.i+6,PLAN.length+39))}</small></span>${goBtn(b.go,'')}</div>`).join('')}</div></div>`;
+  if(first){const e=$('.dy.now');if(e)e.scrollIntoView()}
+}
+// ภาพรวม: แต่ละระบบอยู่ช่วงวันไหน แล้วต่อด้วยช่วงทบทวน
+const segs=()=>{const m={},o=[];PLAN.forEach((d,i)=>d.forEach(x=>{if(!m[x[0]])o.push(m[x[0]]={c:x[0],a:i});m[x[0]].z=i}));
+  return[...o.map(s=>({h:'#read-'+s.c,s:`${dm(s.a)} – ${dm(s.z)}`,t:SH[s.c],a:s.a,z:s.z})),...BL().map(b=>({h:'#plan',s:`${dm(b.i)} – ${dm(Math.min(b.i+6,PLAN.length+39))}`,t:b.t,a:b.i,z:b.i+6}))]};
 /* ---------- หน้าแรก ---------- */
 const TOS=CATS.reduce((a,c)=>a+c.tos,0);
 const SH={gen:'กฎหมาย สถิติ',er:'ฉุกเฉิน',id:'ติดเชื้อ',heme:'เลือด มะเร็ง',endo:'ต่อมไร้ท่อ',psy:'จิตเวช',neuro:'ประสาท',eye:'ตา',ent:'หู คอ จมูก',cvs:'หัวใจ',resp:'หายใจ',gi:'ทางเดินอาหาร',skin:'ผิวหนัง',msk:'กระดูกและข้อ',gu:'ไต นรีเวช',ob:'สูติ',ped:'เด็ก พัฒนาการ'};
 function home(){
   const a=stat(Q),rows=CATS.map(c=>{const s=stat(byCat(c.id));return`<a href="#exam-${c.id}" aria-label="${esc(c.name)} ตอบถูก ${s.ok} จาก ${s.n} ข้อ"><span>${SH[c.id]||esc(c.name)}</span><small>${s.ok}/${s.n}</small><i><b style="width:${s.n?s.ok/s.n*100:0}%"></b></i></a>`}).join('');
-  const now=new Date(),d0=new Date(2027,0,4),w=Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-d0)/6048e5);
-  const left=Math.ceil((new Date(2027,4,1)-now)/864e5),last=S.run&&S.run.ids&&S.run.i<S.run.ids.length;
+  const now=new Date(),t0=Math.max(0,today());
+  const togo=Math.ceil((new Date(2027,4,1)-now)/864e5),last=S.run&&S.run.ids&&S.run.i<S.run.ids.length;
   const nd=due().length;
-  app.innerHTML=`<section class="hero"><div class="w"><div><h1>NL1</h1><p>${left>0?`เหลือ ${left} วันถึงรอบ 1 พ.ค. 2570 · `:''}ข้อสอบเก่า ${Q.length.toLocaleString()} ข้อพร้อมเฉลย และสรุปทุกระบบตามตารางข้อสอบของ ศรว.</p>
-  <div class="act">${last?`<a class="b y" href="#go">ทำต่อข้อ ${S.run.i+1}/${S.run.ids.length}</a>`:`<button class="b y" data-start="new20">เริ่ม 20 ข้อวันนี้</button>`}<a class="b g" href="#read">อ่านสรุป</a>${nd?`<a class="b g" href="#redo">ทำซ้ำข้อที่ผิด ${nd} ข้อ</a>`:''}</div><div id="acct"></div></div>
-  <div class="sheet"><h2>ตอบถูกแล้วกี่ข้อ <span>${a.ok.toLocaleString()} จาก ${a.n.toLocaleString()} ข้อ</span></h2><div class="pgs">${rows}</div></div></div></section>
-  <div class="w pad"><h2>แผนอ่าน 17 สัปดาห์</h2><div class="wk">${(window.WEEKS||[]).map((x,i)=>`<a href="${x.c?'#read-'+x.c:'#mock'}" class="${i===Math.max(0,w)?'now':''}"><small>สัปดาห์ ${i+1} · ${x.d}</small><b>${esc(x.t)}</b></a>`).join('')}</div>
+  app.innerHTML=`<section class="hero"><div class="w"><div><h1>NL1</h1><p>${togo>0?`เหลือ ${togo} วันถึงรอบ 1 พ.ค. 2570 · `:''}ข้อสอบเก่า ${Q.length.toLocaleString()} ข้อพร้อมเฉลย และสรุปทุกระบบตามตารางข้อสอบของ ศรว.</p>
+  <div class="act">${last?`<a class="b y" href="#go">ทำต่อข้อ ${S.run.i+1}/${S.run.ids.length}</a>`:nextBtn('y')||'<button class="b y" data-start="new20">สุ่ม 20 ข้อ</button>'}<a class="b g" href="#plan">ตารางรายวัน</a>${nd?`<a class="b g" href="#redo">ทำซ้ำข้อที่ผิด ${nd} ข้อ</a>`:''}</div><div id="acct"></div></div>
+  ${todayCard()}</div></section>
+  <div class="w pad"><h2>ภาพรวมถึงวันสอบ</h2><div class="wk">${segs().map(x=>`<a href="${x.h}" class="${t0>=x.a&&t0<=x.z?'now':''}"><small>${x.s}</small><b>${esc(x.t)}</b></a>`).join('')}</div>
+  <div class="sheet sec"><h2>ตอบถูกแล้วกี่ข้อ <span>${a.ok.toLocaleString()} จาก ${a.n.toLocaleString()} ข้อ</span></h2><div class="pgs">${rows}</div></div>
   <h2 class="sec">ทุกระบบ</h2><div class="sys">${CATS.map(c=>{const s=stat(byCat(c.id));return`<div><span><b>${esc(c.name)}</b><small>สนามจริง ${c.tos} ข้อ · คลัง ${s.n} ข้อ${s.d?` · ถูก ${s.ok}/${s.d}`:''}</small></span><span class="r"><a class="b" href="#read-${c.id}">สรุป</a><a class="b p" href="#exam-${c.id}">ทำข้อสอบ</a></span></div>`}).join('')}</div>
   <p class="sec" style="color:var(--ink2);font-size:14.5px;max-width:46em">${esc(window.ABOUT||'')}</p></div>`;
   if(NL.paint)NL.paint();
@@ -65,7 +105,8 @@ function read(c,open){
   const on=$('.chip.on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.offsetLeft-16;
   if(open){const e=$(`.tp[data-t="${open}"]`);if(e)e.scrollIntoView()}
 }
-const topic=(c,t,n,o,cn)=>`<details class="tp" data-t="${t.id}" ${o?'open':''}><summary>${esc(t.title)}${n?`<small>ข้อสอบเก่า ${n} ข้อ</small>`:cn?`<small>${esc(cn)}</small>`:''}</summary><div class="md">${t.html}${n?`<p class="k"><button class="b" data-start="t:${c}:${t.id}">ทำข้อสอบเรื่องนี้ ${n} ข้อ</button></p>`:''}</div></details>`;
+const doneBtns=(c,t,n)=>{const k=topicTodo(c,t).length,rd=isRead(c,t);return`<p class="k act" data-rd="${c}:${t}">${rd?`<button class="b ${k?'y':''}" data-start="pt:${c}:${t}">ทำข้อสอบเรื่องนี้ ${k||n} ข้อ</button><button class="b did" data-read="${c}:${t}" aria-pressed="true">อ่านแล้ว</button>`:`<button class="b y" data-read="${c}:${t}" data-go="1">อ่านจบแล้ว ทำข้อสอบ ${k||n} ข้อ</button><button class="b" data-read="${c}:${t}" aria-pressed="false">อ่านแล้ว ยังไม่ทำข้อสอบ</button>`}</p>`};
+const topic=(c,t,n,o,cn)=>`<details class="tp" data-t="${t.id}" ${o?'open':''}><summary>${esc(t.title)}${n?`<small>ข้อสอบเก่า ${n} ข้อ</small>`:cn?`<small>${esc(cn)}</small>`:''}</summary><div class="md">${t.html}${n?`${doneBtns(c,t.id,n)}`:''}</div></details>`;
 /* ---------- เลือกข้อสอบ ---------- */
 function exam(c){
   if(!CM[c]){
@@ -94,8 +135,10 @@ function pick(k){const[p,x,y]=k.split(':');
   if(p==='r')return[Q.filter(q=>(q.r||[]).includes(x)),'รอบ '+x];
   if(p==='c')return[byCat(x),CM[x].name];if(p==='cn'){const n=byCat(x).filter(q=>!st(q.id));return[n.length?n:byCat(x),CM[x].name]}
   if(p==='cw')return[byCat(x).filter(q=>st(q.id)&&!st(q.id)[2]),CM[x].name+' ข้อที่ผิด'];
+  if(p==='pd'){const v=PLAN[+x][+y],n=left(v);return[(n.length?n:v[3]).map(i=>QM[i]).filter(Boolean),TT(v[0],v[1]),1]}
+  if(p==='pt'){const n=topicTodo(x,y);return[n.length?n.map(i=>QM[i]):Q.filter(q=>q.c===x&&q.t===y),TT(x,y),1]}
   if(p==='t')return[Q.filter(q=>q.c===x&&q.t===y),((SUM[x]||[]).find(t=>t.id===y)||{}).title||''];return[[],'']}
-function start(ids,title,mock){if(!ids.length)return;S.run={ids,title,i:0,p:{},mock:mock?1:0,t0:Date.now(),u:Date.now()};save();if(location.hash==='#go')quiz();else location.hash='go'}
+function start(ids,title,mock,pl){if(!ids.length)return;S.run={ids,title,i:0,p:{},pl:pl?1:0,mock:mock?1:0,t0:Date.now(),u:Date.now()};save();if(location.hash==='#go')quiz();else location.hash='go'}
 /* ---------- ทำข้อสอบ ---------- */
 const tp=q=>{const t=(SUM[q.c]||[]).find(t=>t.id===q.t);return t?`<details class="tp in"><summary>สรุปเรื่อง ${esc(t.title)}</summary><div class="md">${t.html}</div></details>`:''};
 function quiz(){
@@ -117,7 +160,7 @@ function result(){const R=S.run,qs=R.ids.map(i=>QM[i]),ok=qs.filter(q=>R.p[q.id]
   for(const q of qs){const x=g[q.c]=g[q.c]||[0,0];x[1]++;if(R.p[q.id]===q.a)x[0]++}
   const wr=qs.filter(q=>R.p[q.id]!==undefined&&R.p[q.id]!==q.a);
   app.innerHTML=`<div class="q"><h1>${esc(R.title)}</h1><p class="big">${Math.round(ok/qs.length*100)}%</p><p>ถูก ${ok} จาก ${qs.length} ข้อ${R.mock&&R.t1?` ใช้เวลา ${Math.round((R.t1-R.t0)/6e4)} นาที`:''}</p>
-  <div class="act">${wr.length?`<button class="b y" data-ids="${wr.map(q=>q.id).join(' ')}">ทำข้อที่ผิดอีกครั้ง ${wr.length} ข้อ</button>`:''}<a class="b" href="#exam">เลือกชุดใหม่</a></div>
+  <div class="act">${wr.length?`<button class="b y" data-ids="${wr.map(q=>q.id).join(' ')}">ทำข้อที่ผิดอีกครั้ง ${wr.length} ข้อ</button>`:''}${R.pl?`${nextBtn(wr.length?'':'y')||'<span class="tag">งานวันนี้ครบแล้ว</span>'}<a class="b" href="#home">กลับแผนวันนี้</a>`:'<a class="b" href="#exam">เลือกชุดใหม่</a>'}</div>
   <h2 class="sec">แตะเลขข้อเพื่อดูเฉลย</h2><div class="grid">${qs.map((q,i)=>`<button data-j="${i}" class="${R.p[q.id]===undefined?'':R.p[q.id]===q.a?'ok':'no'}">${i+1}</button>`).join('')}</div>
   ${Object.keys(g).length>1?`<h2 class="sec">แยกตามระบบ</h2><div class="sys" style="display:block">${CATS.filter(c=>g[c.id]).map(c=>`<div><b>${esc(c.name)}</b><span>${g[c.id][0]}/${g[c.id][1]}</span><span class="bar"><i style="width:${g[c.id][0]/g[c.id][1]*100}%"></i></span></div>`).join('')}</div>`:''}</div>`}
 /* ---------- mock / ทำซ้ำ ---------- */
@@ -127,14 +170,14 @@ function mock(){app.innerHTML=`<div class="w pad"><h1>Mock ตามสัดส
 function redo(){const w=due(),g={};for(const q of w)g[q.c]=(g[q.c]||0)+1;
   app.innerHTML=`<div class="w pad"><h1>ข้อที่ต้องทำซ้ำ</h1>${w.length?`<p>มี ${w.length} ข้อที่ตอบผิดครั้งล่าสุด ข้อที่ตอบถูกแล้วจะหายไปจากรายการนี้</p><div class="act"><button class="b y" data-start="wrong">ทำทั้งหมด</button></div><div class="sys" style="display:block">${CATS.filter(c=>g[c.id]).map(c=>`<div><b>${esc(c.name)}</b><button class="b" data-start="cw:${c.id}">ทำ ${g[c.id]} ข้อ</button></div>`).join('')}</div>`:'<p>ยังไม่มีข้อที่ผิด เริ่มทำข้อสอบแล้วข้อที่พลาดจะมารวมอยู่ที่นี่</p><div class="act"><a class="b p" href="#exam">ไปทำข้อสอบ</a></div>'}</div>`}
 /* ---------- เหตุการณ์ ---------- */
-document.addEventListener('click',e=>{const b=e.target.closest('[data-start],[data-ids],[data-o],[data-a],[data-j],[data-mock],[data-z]');if(e.target.closest('#lb')){$('#lb').hidden=true;return}if(!b)return;const d=b.dataset;
-  if(d.start){const[q,t]=pick(d.start);start(q.map(x=>x.id),t)}else if(d.ids)start(d.ids.split(' '),'ชุดที่เลือก');else if(d.o)answer(+d.o);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-start],[data-read],[data-ids],[data-o],[data-a],[data-j],[data-mock],[data-z]');if(e.target.closest('#lb')){$('#lb').hidden=true;return}if(!b)return;const d=b.dataset;
+  if(d.start){const[q,t,pl]=pick(d.start);start(q.map(x=>x.id),t,0,pl)}else if(d.read){const[c,t]=d.read.split(':'),k=RK(c,t);S.b[k]=S.b[k]>0&&!d.go?-Date.now():Date.now();save();if(d.go){const[q,n]=pick('pt:'+d.read);start(q.map(x=>x.id),n,0,1)}else{const e=b.closest('[data-rd]');e.outerHTML=doneBtns(c,t,Q.filter(q=>q.c===c&&q.t===t).length);const f=$(`[data-rd="${d.read}"] button`);if(f)f.focus({preventScroll:true})}}else if(d.ids)start(d.ids.split(' '),'ชุดที่เลือก');else if(d.o)answer(+d.o);
   else if(d.mock)start(mockIds(+d.mock),`Mock ${d.mock} ข้อ`,1);else if(d.j){S.run.i=+d.j;S.run.done=1;quiz();scrollTo(0,0)}
   else if('z'in d){$('#lb').innerHTML=`<img src="${b.getAttribute('src')}" alt="">`;$('#lb').hidden=false}
   else if(d.a==='bm'){const id=S.run.ids[S.run.i];S.b[id]=S.b[id]>0?-Date.now():Date.now();save();const y=scrollY;quiz();scrollTo(0,y)}else if(d.a)move(d.a==='next'?1:-1)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').hidden=true;if(!location.hash.startsWith('#go')||/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k==='arrowright')move(1);else if(k==='arrowleft')move(-1);else{const i='abcde'.indexOf(k)>=0?'abcde'.indexOf(k):+k-1,b=$(`[data-o="${i}"]`);if(b)b.click()}});
 function route(){const[p,c,t]=(location.hash.slice(1)||'home').split('-');clearInterval(ck);if(p!=='read')document.body.classList.remove('hy');
-  ({home,read:()=>read(c,t),exam:()=>exam(c),mock,redo,go:quiz}[p]||home)();
-  document.querySelectorAll('.top nav a').forEach(a=>{const o=a.dataset.n===p||(p==='go'&&a.dataset.n==='exam');a.classList.toggle('on',o);o?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(!t)scrollTo(0,0)}
-addEventListener('hashchange',route);route();
+  ({home,plan,read:()=>read(c,t),exam:()=>exam(c),mock,redo,go:quiz}[p]||home)();
+  document.querySelectorAll('.top nav a').forEach(a=>{const o=a.dataset.n===p||(p==='go'&&a.dataset.n==='exam')||(p==='plan'&&a.dataset.n==='home');a.classList.toggle('on',o);o?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(!t)scrollTo(0,0)}
+addEventListener('hashchange',route);let dd=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==dd){dd=today();if(atHome())route()}});route();
 }
