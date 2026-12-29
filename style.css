@@ -114,6 +114,8 @@ fieldset{border:0;padding:0;margin:16px 0}legend{font:600 16px var(--h);margin-b
 .dy{padding:4px 0 14px}.dy h3{border-bottom:1px solid var(--edge);padding-bottom:6px;font-size:16px}.dy.now h3{border-color:var(--yel)}
 .wkd>summary small{display:block;margin:4px 0 0;white-space:normal}
 .act .tag{align-self:center}
+.rv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:12px 0 4px;padding:12px;border-radius:10px;background:var(--soft)}.rv b{display:block;font-weight:600}.rv small{color:var(--ink2);font-size:14px}.rv .b{padding:6px 14px;font-size:15px}
+.grid .sk{border-style:dashed;border-color:var(--ink2);color:var(--ink2)}
 
 .gate{max-width:340px;margin:min(16vh,120px) auto;padding:0 16px;display:grid;gap:12px}.gate h1{font:700 28px/1.3 var(--h);margin:0 0 8px}
 .gate .sub{margin:0 0 6px;color:var(--ink2)}
