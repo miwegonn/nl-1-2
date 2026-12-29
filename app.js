@@ -11,20 +11,24 @@ const L='ABCDEFGH';
 /* ---------- เก็บความคืบหน้า ---------- */
 const KEY='nl12:v1';let S={a:{},b:{},run:null};
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-let store=null,tm=0;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-  if(store){clearTimeout(tm);tm=setTimeout(()=>store.set({a:S.a,b:S.b,t:Date.now()}).catch(()=>{}),2500)}};
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let sinks=[];const save=()=>{local();for(const f of sinks)f()};
+// รวมความคืบหน้าจากเครื่องอื่น: ข้อเดียวกันใช้คำตอบล่าสุด, b[id]=เวลาที่บันทึก (ติดลบ = เอาออกแล้ว)
+const merge=v=>{let n=0;for(const k in v.a||{})if(Array.isArray(v.a[k])&&(!S.a[k]||v.a[k][3]>S.a[k][3])){S.a[k]=[...v.a[k]];n++}
+  for(const k in v.b||{})if(Math.abs(v.b[k])>Math.abs(S.b[k]||0)){S.b[k]=v.b[k];n++}if(n)local();return n};
+const atHome=()=>/^#?(home)?$/.test(location.hash);
+window.NL={merge,data:()=>({a:S.a,b:S.b}),onSave:f=>sinks.push(f),clear(){S={a:{},b:{},run:null};local()},refresh(){if(atHome())route()},count:()=>Object.keys(S.a).length,paint:null};
 // a[id]=[ถูก,ผิด,ล่าสุดถูกไหม,เวลา,ตัวเลือกล่าสุด]
 const mark=(q,i)=>{const r=S.a[q.id]||[0,0,0,0,0],ok=i===q.a;S.a[q.id]=[r[0]+(ok?1:0),r[1]+(ok?0:1),ok?1:0,Date.now(),i];save();return ok};
 const st=id=>S.a[id];
 const stat=qs=>{let d=0,ok=0;for(const q of qs){const r=st(q.id);if(r){d++;ok+=r[2]}}return{n:qs.length,d,ok,no:d-ok}};
+const stars=()=>Q.filter(q=>S.b[q.id]>0);
 const byCat=c=>Q.filter(q=>q.c===c);
 const due=()=>Q.filter(q=>{const r=st(q.id);return r&&!r[2]});
 (async()=>{try{const c=window.claude;if(!c||!c.use)return;const[db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
   const id=await user.id();if(!id)return;const d=db.doc('data/users/'+id+'/main');const s=await d.get();
-  if(s.exists){const v=s.data();for(const k in v.a||{}){if(!S.a[k]||v.a[k][3]>S.a[k][3])S.a[k]=[...v.a[k]]}S.b=Object.assign({},v.b,S.b)}
-  else if(s.metadata&&s.metadata.fromCache)return;
-  store=d;save();if(/^#?(home)?$/.test(location.hash))route()}catch(e){}})();
+  if(s.exists)merge(s.data());else if(s.metadata&&s.metadata.fromCache)return;
+  let tm=0;const put=()=>d.set({a:S.a,b:S.b,t:Date.now()}).catch(()=>{});sinks.push(()=>{clearTimeout(tm);tm=setTimeout(put,2500)});put();NL.refresh()}catch(e){}})();
 /* ---------- หน้าแรก ---------- */
 const TOS=CATS.reduce((a,c)=>a+c.tos,0);
 const SH={gen:'กฎหมาย สถิติ',er:'ฉุกเฉิน',id:'ติดเชื้อ',heme:'เลือด มะเร็ง',endo:'ต่อมไร้ท่อ',psy:'จิตเวช',neuro:'ประสาท',eye:'ตา',ent:'หู คอ จมูก',cvs:'หัวใจ',resp:'หายใจ',gi:'ทางเดินอาหาร',skin:'ผิวหนัง',msk:'กระดูกและข้อ',gu:'ไต นรีเวช',ob:'สูติ',ped:'เด็ก พัฒนาการ'};
@@ -34,11 +38,12 @@ function home(){
   const left=Math.ceil((new Date(2027,4,1)-now)/864e5),last=S.run&&S.run.ids&&S.run.i<S.run.ids.length;
   const nd=due().length;
   app.innerHTML=`<section class="hero"><div class="w"><div><h1>NL1</h1><p>${left>0?`เหลือ ${left} วันถึงรอบ 1 พ.ค. 2570 · `:''}ข้อสอบเก่า ${Q.length.toLocaleString()} ข้อพร้อมเฉลย และสรุปทุกระบบตามตารางข้อสอบของ ศรว.</p>
-  <div class="act">${last?`<a class="b y" href="#go">ทำต่อข้อ ${S.run.i+1}/${S.run.ids.length}</a>`:`<button class="b y" data-start="new20">เริ่ม 20 ข้อวันนี้</button>`}<a class="b g" href="#read">อ่านสรุป</a>${nd?`<a class="b g" href="#redo">ทำซ้ำข้อที่ผิด ${nd} ข้อ</a>`:''}</div></div>
+  <div class="act">${last?`<a class="b y" href="#go">ทำต่อข้อ ${S.run.i+1}/${S.run.ids.length}</a>`:`<button class="b y" data-start="new20">เริ่ม 20 ข้อวันนี้</button>`}<a class="b g" href="#read">อ่านสรุป</a>${nd?`<a class="b g" href="#redo">ทำซ้ำข้อที่ผิด ${nd} ข้อ</a>`:''}</div><div id="acct"></div></div>
   <div class="sheet"><h2>ตอบถูกแล้วกี่ข้อ <span>${a.ok.toLocaleString()} จาก ${a.n.toLocaleString()} ข้อ</span></h2><div class="pgs">${rows}</div></div></div></section>
   <div class="w pad"><h2>แผนอ่าน 17 สัปดาห์</h2><div class="wk">${(window.WEEKS||[]).map((x,i)=>`<a href="${x.c?'#read-'+x.c:'#mock'}" class="${i===Math.max(0,w)?'now':''}"><small>สัปดาห์ ${i+1} · ${x.d}</small><b>${esc(x.t)}</b></a>`).join('')}</div>
   <h2 class="sec">ทุกระบบ</h2><div class="sys">${CATS.map(c=>{const s=stat(byCat(c.id));return`<div><span><b>${esc(c.name)}</b><small>สนามจริง ${c.tos} ข้อ · คลัง ${s.n} ข้อ${s.d?` · ถูก ${s.ok}/${s.d}`:''}</small></span><span class="r"><a class="b" href="#read-${c.id}">สรุป</a><a class="b p" href="#exam-${c.id}">ทำข้อสอบ</a></span></div>`}).join('')}</div>
   <p class="sec" style="color:var(--ink2);font-size:14.5px;max-width:46em">${esc(window.ABOUT||'')}</p></div>`;
+  if(NL.paint)NL.paint();
   const n=$('.wk .now');if(n)n.parentNode.scrollLeft=n.offsetLeft-n.parentNode.offsetLeft-16;
 }
 /* ---------- สรุป ---------- */
@@ -65,7 +70,7 @@ function exam(c){
     const ss={};for(const q of Q)for(const r of q.r||[])ss[r]=(ss[r]||0)+1;
     const mo=['Jan','Apr','July','Sep','Oct'],k=Object.keys(ss).sort((a,b)=>{const[x,y]=a.split(' '),[u,v]=b.split(' ');return v-y||mo.indexOf(u)-mo.indexOf(x)});
     const hot=Q.filter(q=>(q.r||[]).length>1).length;
-    app.innerHTML=`<div class="w pad"><h1>ข้อสอบเก่า</h1><div class="act"><button class="b y" data-start="hot">ข้อที่ออกซ้ำ ${hot} ข้อ</button><button class="b" data-start="new20">สุ่ม 20 ข้อที่ยังไม่เคยทำ</button><button class="b" data-start="er">ภาวะฉุกเฉิน</button><button class="b" data-start="tx">เน้นการรักษา</button>${Object.keys(S.b).length?`<button class="b" data-start="bm">ข้อที่บันทึกไว้ ${Object.keys(S.b).length} ข้อ</button>`:''}</div>
+    app.innerHTML=`<div class="w pad"><h1>ข้อสอบเก่า</h1><div class="act"><button class="b y" data-start="hot">ข้อที่ออกซ้ำ ${hot} ข้อ</button><button class="b" data-start="new20">สุ่ม 20 ข้อที่ยังไม่เคยทำ</button><button class="b" data-start="er">ภาวะฉุกเฉิน</button><button class="b" data-start="tx">เน้นการรักษา</button>${stars().length?`<button class="b" data-start="bm">ข้อที่บันทึกไว้ ${stars().length} ข้อ</button>`:''}</div>
     <h2 class="sec">ค้นหาข้อสอบ</h2><div class="tools"><input type="search" id="qq" placeholder="เช่น pheochromocytoma, DKA" aria-label="ค้นหาข้อสอบ"></div><div id="qr"></div>
     <h2 class="sec">เลือกตามระบบ</h2><div class="opt" style="margin-top:14px">${CATS.map(x=>`<a class="chip" href="#exam-${x.id}">${esc(x.name)} (${byCat(x.id).length})</a>`).join('')}</div>
     <h2 class="sec">เลือกตามรอบสอบ</h2><div class="opt" style="margin-top:14px">${k.map(r=>`<button class="chip" data-start="r:${r}">${r} (${ss[r]})</button>`).join('')}</div></div>`;
@@ -83,7 +88,7 @@ function pick(k){const[p,x,y]=k.split(':');
   if(k==='new20'){const n=shuf(Q.filter(q=>!st(q.id)));return[(n.length?n:shuf(Q)).slice(0,20),'20 ข้อวันนี้']}
   if(k==='hot')return[shuf(Q.filter(q=>(q.r||[]).length>1)).sort((a,b)=>b.r.length-a.r.length),'ข้อที่ออกซ้ำ'];
   if(k==='er')return[shuf(Q.filter(q=>q.er)),'ภาวะฉุกเฉิน'];if(k==='tx')return[shuf(Q.filter(q=>q.k==='tx')),'การรักษา'];
-  if(k==='bm')return[Q.filter(q=>S.b[q.id]),'ข้อที่บันทึกไว้'];if(k==='wrong')return[shuf(due()),'ทำซ้ำข้อที่ผิด'];
+  if(k==='bm')return[Q.filter(q=>S.b[q.id]>0),'ข้อที่บันทึกไว้'];if(k==='wrong')return[shuf(due()),'ทำซ้ำข้อที่ผิด'];
   if(p==='r')return[Q.filter(q=>(q.r||[]).includes(x)),'รอบ '+x];
   if(p==='c')return[byCat(x),CM[x].name];if(p==='cn'){const n=byCat(x).filter(q=>!st(q.id));return[n.length?n:byCat(x),CM[x].name]}
   if(p==='cw')return[byCat(x).filter(q=>st(q.id)&&!st(q.id)[2]),CM[x].name+' ข้อที่ผิด'];
@@ -100,7 +105,7 @@ function quiz(){
   <div class="stem">${esc(q.s)}</div>${q.img?`<img class="qi" src="${q.img}" alt="ภาพประกอบโจทย์" data-z>`:''}
   <div class="op">${q.o.map((o,i)=>`<button data-o="${i}" ${shown?'disabled':''} class="${shown?(i===q.a?'ok':i===p?'no':''):(i===p?'sel':'')}"><i>${L[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>
   ${shown?`<div class="ex" aria-live="polite"><h3>${p===undefined?'ไม่ได้ตอบ เฉลย '+L[q.a]:p===q.a?'ถูกต้อง':'เฉลย '+L[q.a]}. ${esc(q.o[q.a])}</h3><p>${inl(q.e||'')}</p>${q.n?`<p class="note">${inl(q.n)}</p>`:''}<p class="src">${q.v?'ตรงกับที่ครูวงในคลิป':'เฉลยโดย Claude ยังไม่ได้เทียบกับครู'}</p>${tp(q)}</div>`:''}
-  </div><div class="foot"><div><button class="b s" data-a="prev" aria-label="ข้อก่อนหน้า" ${R.i?'':'disabled'}>←</button><button class="b s" data-a="bm" aria-pressed="${!!S.b[q.id]}" aria-label="บันทึกข้อนี้" style="${S.b[q.id]?'background:var(--yel);color:#14172b':''}">★</button><button class="b ${shown||p!==undefined?'p':''}" data-a="next">${R.i+1<R.ids.length?(shown||p!==undefined?'ข้อถัดไป':'ข้ามข้อนี้'):R.mock&&!R.done?'ส่งคำตอบ':'ดูผล'}</button></div></div>`;
+  </div><div class="foot"><div><button class="b s" data-a="prev" aria-label="ข้อก่อนหน้า" ${R.i?'':'disabled'}>←</button><button class="b s" data-a="bm" aria-pressed="${!!S.b[q.id]>0}" aria-label="บันทึกข้อนี้" style="${S.b[q.id]>0?'background:var(--yel);color:#14172b':''}">★</button><button class="b ${shown||p!==undefined?'p':''}" data-a="next">${R.i+1<R.ids.length?(shown||p!==undefined?'ข้อถัดไป':'ข้ามข้อนี้'):R.mock&&!R.done?'ส่งคำตอบ':'ดูผล'}</button></div></div>`;
   clock();
 }
 let ck=0;function clock(){clearInterval(ck);const e=$('#clk');if(!e)return;const f=()=>{const s=(Date.now()-S.run.t0)/1000|0,x=$('#clk');if(!x)return clearInterval(ck);x.textContent=`${s/3600|0}:${String((s/60|0)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};f();ck=setInterval(f,1000)}
@@ -124,7 +129,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-start],[da
   if(d.start){const[q,t]=pick(d.start);start(q.map(x=>x.id),t)}else if(d.ids)start(d.ids.split(' '),'ชุดที่เลือก');else if(d.o)answer(+d.o);
   else if(d.mock)start(mockIds(+d.mock),`Mock ${d.mock} ข้อ`,1);else if(d.j){S.run.i=+d.j;S.run.done=1;quiz();scrollTo(0,0)}
   else if('z'in d){$('#lb').innerHTML=`<img src="${b.getAttribute('src')}" alt="">`;$('#lb').hidden=false}
-  else if(d.a==='bm'){const id=S.run.ids[S.run.i];if(S.b[id])delete S.b[id];else S.b[id]=1;save();const y=scrollY;quiz();scrollTo(0,y)}else if(d.a)move(d.a==='next'?1:-1)});
+  else if(d.a==='bm'){const id=S.run.ids[S.run.i];S.b[id]=S.b[id]>0?-Date.now():Date.now();save();const y=scrollY;quiz();scrollTo(0,y)}else if(d.a)move(d.a==='next'?1:-1)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').hidden=true;if(!location.hash.startsWith('#go')||/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k==='arrowright')move(1);else if(k==='arrowleft')move(-1);else{const i='abcde'.indexOf(k)>=0?'abcde'.indexOf(k):+k-1,b=$(`[data-o="${i}"]`);if(b)b.click()}});
 function route(){const[p,c,t]=(location.hash.slice(1)||'home').split('-');clearInterval(ck);if(p!=='read')document.body.classList.remove('hy');
   ({home,read:()=>read(c,t),exam:()=>exam(c),mock,redo,go:quiz}[p]||home)();

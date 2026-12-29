@@ -10,7 +10,7 @@ async function open_(raw){
   const t=await new Response(new Blob([p]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   app.innerHTML='<p class="load">กำลังโหลดข้อสอบ…</p>';
   const s=document.createElement('script');s.textContent=t;document.body.appendChild(s);
-  const a=document.createElement('script');a.src='app.js';document.body.appendChild(a);nav.style.visibility='';
+  const a=document.createElement('script');a.src='app.js';a.onload=()=>import('./sync.js').catch(()=>{});document.body.appendChild(a);nav.style.visibility='';
 }
 const saved=get(K);
 if(saved){try{await open_(un(saved));return}catch(e){}}
