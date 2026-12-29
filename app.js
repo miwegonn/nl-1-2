@@ -8,6 +8,11 @@ if(window.IMG)for(const q of Q)if(q.img)q.img=window.IMG[q.img.slice(4)]||q.img;
 const QM=Object.fromEntries(Q.map(q=>[q.id,q])),CM=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const TASK={dx:'วินิจฉัย',lab:'ส่งตรวจ',tx:'รักษา',mech:'กลไก',prog:'พยากรณ์/ปัจจัยเสี่ยง',gen:'หลักการทั่วไป'};
 const L='ABCDEFGH';
+/* Pro-Trick: กล่องสรุปของอาจารย์ในคลิป เรียบเรียงใหม่ */
+const TR=window.TRICK||{},trk=(c,t)=>(TR[c]||{})[t]||[];
+const trow=s=>inl(s).replace(/^([^:=<;,]{1,44}?)(:| =)(?= )/,'<b>$1</b>$2');
+const tbox=b=>`<div class="tk"><h5><span>Pro-Trick</span>${esc(b[0])}</h5><ul>${b[1].map(x=>`<li class="k">${trow(x)}</li>`).join('')}</ul></div>`;
+const tset=(c,t)=>trk(c,t).map(tbox).join('');
 /* ---------- เก็บความคืบหน้า ---------- */
 const KEY='nl12:v1';let S={a:{},b:{},run:null};
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
@@ -99,24 +104,25 @@ function home(){
   const n=$('.wk .now');if(n)n.parentNode.scrollLeft=n.offsetLeft-n.parentNode.offsetLeft-16;
 }
 /* ---------- สรุป ---------- */
-let hy=false;
+let hy=false,tko=false;
 const chips=(c,base)=>`<div class="cats">${CATS.map(x=>`<a class="chip ${x.id===c?'on':''}" href="#${base}-${x.id}">${esc(x.name)}</a>`).join('')}</div>`;
 function read(c,open){
   c=CM[c]?c:CATS[0].id;const T=SUM[c]||[];
   const cnt={};for(const q of byCat(c))cnt[q.t]=(cnt[q.t]||0)+1;
   document.body.classList.toggle('hy',hy);
   app.innerHTML=`<div class="w pad"><h1>${esc(CM[c].name)}</h1>${chips(c,'read')}
-  <div class="tools"><input type="search" id="sq" placeholder="ค้นหาในสรุปทุกระบบ" aria-label="ค้นหาในสรุป"><button class="b" id="hy" aria-pressed="${hy}">${hy?'แสดงทั้งหมด':'เฉพาะจุดออกสอบ'}</button><a class="b p" href="#exam-${c}">ทำข้อสอบระบบนี้</a></div>
-  <p class="lg"><span>🔥 ออกบ่อย</span><span>🧠 วิธีจำ</span><span><mark>จุดที่ใช้ตอบ</mark></span></p><div id="tl">${T.length?T.map(t=>topic(c,t,cnt[t.id],t.id===open)).join(''):'<p>ยังไม่มีสรุปของระบบนี้</p>'}</div></div>`;
+  <div class="tools"><input type="search" id="sq" placeholder="ค้นหาในสรุปทุกระบบ" aria-label="ค้นหาในสรุป"><button class="b" id="hy" aria-pressed="${hy}">${hy?'แสดงทั้งหมด':'เฉพาะจุดออกสอบ'}</button>${TR[c]?`<button class="b" id="tko" aria-pressed="${tko}">${tko?'กลับไปสรุปเต็ม':'เฉพาะ Pro-Trick'}</button>`:''}<a class="b p" href="#exam-${c}">ทำข้อสอบระบบนี้</a></div>
+  <p class="lg"><span>🔥 ออกบ่อย</span><span>🧠 วิธีจำ</span><span><mark>จุดที่ใช้ตอบ</mark></span></p><div id="tl">${tko&&TR[c]?T.filter(t=>trk(c,t.id).length).map(t=>`<section class="tks"><h2>${esc(t.title)}</h2>${tset(c,t.id)}</section>`).join(''):T.length?T.map(t=>topic(c,t,cnt[t.id],t.id===open)).join(''):'<p>ยังไม่มีสรุปของระบบนี้</p>'}</div></div>`;
   $('#hy').onclick=()=>{hy=!hy;const o=[...document.querySelectorAll('.tp[open]')].map(x=>x.dataset.t);read(c);o.forEach(t=>{const e=$(`.tp[data-t="${t}"]`);if(e)e.open=true})};
-  $('#sq').oninput=e=>{const v=e.target.value.trim().toLowerCase();if(v.length<2){$('#tl').innerHTML=T.map(t=>topic(c,t,cnt[t.id])).join('');return}
-    const r=[];for(const x of CATS)for(const t of SUM[x.id]||[])if((t.title+' '+t.html.replace(/<[^>]+>/g,' ')).toLowerCase().includes(v))r.push(topic(x.id,t,0,false,x.name));
+  const tb=$('#tko');if(tb)tb.onclick=()=>{tko=!tko;read(c);$('#tko').focus()};
+  $('#sq').oninput=e=>{const v=e.target.value.trim().toLowerCase();if(v.length<2){if(tko){read(c);$('#sq').focus();return}$('#tl').innerHTML=T.map(t=>topic(c,t,cnt[t.id])).join('');return}
+    const r=[];for(const x of CATS)for(const t of SUM[x.id]||[])if((t.title+' '+t.html.replace(/<[^>]+>/g,' ')+' '+JSON.stringify(trk(x.id,t.id))).toLowerCase().includes(v))r.push(topic(x.id,t,0,false,x.name));
     $('#tl').innerHTML=r.length?r.slice(0,40).join(''):`<p>ไม่พบ “${esc(e.target.value)}” ในสรุป</p>`};
   const on=$('.chip.on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.offsetLeft-16;
   if(open){const e=$(`.tp[data-t="${open}"]`);if(e)e.scrollIntoView()}
 }
 const doneBtns=(c,t,n)=>{const k=topicTodo(c,t).length,rd=isRead(c,t);return`<p class="k act" data-rd="${c}:${t}">${rd?`<button class="b ${k?'y':''}" data-start="pt:${c}:${t}">ทำข้อสอบเรื่องนี้ ${k||n} ข้อ</button><button class="b did" data-read="${c}:${t}" aria-pressed="true">อ่านแล้ว</button>`:`<button class="b y" data-read="${c}:${t}" data-go="1">อ่านจบแล้ว ทำข้อสอบ ${k||n} ข้อ</button><button class="b" data-read="${c}:${t}" aria-pressed="false">อ่านแล้ว ยังไม่ทำข้อสอบ</button>`}</p>`};
-const topic=(c,t,n,o,cn)=>`<details class="tp" data-t="${t.id}" ${o?'open':''}><summary>${esc(t.title)}${n?`<small>ข้อสอบเก่า ${n} ข้อ</small>`:cn?`<small>${esc(cn)}</small>`:''}</summary><div class="md">${t.html}${n?`${doneBtns(c,t.id,n)}`:''}</div></details>`;
+const topic=(c,t,n,o,cn)=>`<details class="tp" data-t="${t.id}" ${o?'open':''}><summary>${esc(t.title)}${n?`<small>ข้อสอบเก่า ${n} ข้อ</small>`:cn?`<small>${esc(cn)}</small>`:''}</summary><div class="md">${t.html}${tset(c,t.id)}${n?`${doneBtns(c,t.id,n)}`:''}</div></details>`;
 /* ---------- เลือกข้อสอบ ---------- */
 function exam(c){
   if(!CM[c]){
@@ -150,7 +156,7 @@ function pick(k){const[p,x,y]=k.split(':');
   if(p==='t')return[Q.filter(q=>q.c===x&&q.t===y),((SUM[x]||[]).find(t=>t.id===y)||{}).title||''];return[[],'']}
 function start(ids,title,mock,pl){if(!ids.length)return;S.run={ids,title,i:0,p:{},pl:pl?1:0,mock:mock?1:0,t0:Date.now(),u:Date.now()};save();if(location.hash==='#go')quiz();else location.hash='go'}
 /* ---------- ทำข้อสอบ ---------- */
-const tp=q=>{const t=(SUM[q.c]||[]).find(t=>t.id===q.t);return t?`<details class="tp in"><summary>สรุปเรื่อง ${esc(t.title)}</summary><div class="md">${t.html}</div></details>`:''};
+const tp=q=>{const t=(SUM[q.c]||[]).find(t=>t.id===q.t),k=trk(q.c,q.t);return t?`${k.length?`<details class="tp in"><summary>Pro-Trick เรื่องนี้ ${k.length} กล่อง</summary><div class="md">${tset(q.c,q.t)}</div></details>`:''}<details class="tp in"><summary>สรุปเรื่อง ${esc(t.title)}</summary><div class="md">${t.html}</div></details>`:''};
 function quiz(){
   const R=S.run;if(!R||!R.ids){location.hash='exam';return}R.ids=R.ids.filter(i=>QM[i]);
   if(R.i>=R.ids.length)return result();
