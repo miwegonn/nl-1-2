@@ -2,8 +2,14 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // เปิดให้เฉพาะอีเมลที่มีเอกสารอยู่ใน allow/{email} (เพิ่มคนได้จาก Firebase console)
+    function ok() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/allow/$(request.auth.token.email));
+    }
+    match /app/key { allow get: if ok(); }
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if ok() && request.auth.uid == uid;
     }
   }
 }

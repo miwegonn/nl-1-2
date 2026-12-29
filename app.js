@@ -15,9 +15,11 @@ const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let sinks=[];const save=()=>{local();for(const f of sinks)f()};
 // รวมความคืบหน้าจากเครื่องอื่น: ข้อเดียวกันใช้คำตอบล่าสุด, b[id]=เวลาที่บันทึก (ติดลบ = เอาออกแล้ว)
 const merge=v=>{let n=0;for(const k in v.a||{})if(Array.isArray(v.a[k])&&(!S.a[k]||v.a[k][3]>S.a[k][3])){S.a[k]=[...v.a[k]];n++}
-  for(const k in v.b||{})if(Math.abs(v.b[k])>Math.abs(S.b[k]||0)){S.b[k]=v.b[k];n++}if(n)local();return n};
+  for(const k in v.b||{})if(Math.abs(v.b[k])>Math.abs(S.b[k]||0)){S.b[k]=v.b[k];n++}
+  // ชุดที่ทำค้าง: ใช้ของเครื่องที่แตะล่าสุด แต่ไม่สลับชุดระหว่างกำลังทำอยู่
+  if(v.r&&v.r.ids&&(v.r.u||0)>((S.run||{}).u||0)&&location.hash!=='#go'){S.run=v.r;n++}if(n)local();return n};
 const atHome=()=>/^#?(home)?$/.test(location.hash);
-window.NL={merge,data:()=>({a:S.a,b:S.b}),onSave:f=>sinks.push(f),clear(){S={a:{},b:{},run:null};local()},refresh(){if(atHome())route()},count:()=>Object.keys(S.a).length,paint:null};
+window.NL={merge,data:()=>({a:S.a,b:S.b,r:S.run}),onSave:f=>sinks.push(f),clear(){S={a:{},b:{},run:null};local()},refresh(){if(atHome())route()},count:()=>Object.keys(S.a).length,paint:null};
 // a[id]=[ถูก,ผิด,ล่าสุดถูกไหม,เวลา,ตัวเลือกล่าสุด]
 const mark=(q,i)=>{const r=S.a[q.id]||[0,0,0,0,0],ok=i===q.a;S.a[q.id]=[r[0]+(ok?1:0),r[1]+(ok?0:1),ok?1:0,Date.now(),i];save();return ok};
 const st=id=>S.a[id];
@@ -28,7 +30,7 @@ const due=()=>Q.filter(q=>{const r=st(q.id);return r&&!r[2]});
 (async()=>{try{const c=window.claude;if(!c||!c.use)return;const[db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
   const id=await user.id();if(!id)return;const d=db.doc('data/users/'+id+'/main');const s=await d.get();
   if(s.exists)merge(s.data());else if(s.metadata&&s.metadata.fromCache)return;
-  let tm=0;const put=()=>d.set({a:S.a,b:S.b,t:Date.now()}).catch(()=>{});sinks.push(()=>{clearTimeout(tm);tm=setTimeout(put,2500)});put();NL.refresh()}catch(e){}})();
+  let tm=0;const put=()=>d.set({...NL.data(),t:Date.now()}).catch(()=>{});sinks.push(()=>{clearTimeout(tm);tm=setTimeout(put,2500)});put();NL.refresh()}catch(e){}})();
 /* ---------- หน้าแรก ---------- */
 const TOS=CATS.reduce((a,c)=>a+c.tos,0);
 const SH={gen:'กฎหมาย สถิติ',er:'ฉุกเฉิน',id:'ติดเชื้อ',heme:'เลือด มะเร็ง',endo:'ต่อมไร้ท่อ',psy:'จิตเวช',neuro:'ประสาท',eye:'ตา',ent:'หู คอ จมูก',cvs:'หัวใจ',resp:'หายใจ',gi:'ทางเดินอาหาร',skin:'ผิวหนัง',msk:'กระดูกและข้อ',gu:'ไต นรีเวช',ob:'สูติ',ped:'เด็ก พัฒนาการ'};
@@ -93,7 +95,7 @@ function pick(k){const[p,x,y]=k.split(':');
   if(p==='c')return[byCat(x),CM[x].name];if(p==='cn'){const n=byCat(x).filter(q=>!st(q.id));return[n.length?n:byCat(x),CM[x].name]}
   if(p==='cw')return[byCat(x).filter(q=>st(q.id)&&!st(q.id)[2]),CM[x].name+' ข้อที่ผิด'];
   if(p==='t')return[Q.filter(q=>q.c===x&&q.t===y),((SUM[x]||[]).find(t=>t.id===y)||{}).title||''];return[[],'']}
-function start(ids,title,mock){if(!ids.length)return;S.run={ids,title,i:0,p:{},mock:mock?1:0,t0:Date.now()};save();if(location.hash==='#go')quiz();else location.hash='go'}
+function start(ids,title,mock){if(!ids.length)return;S.run={ids,title,i:0,p:{},mock:mock?1:0,t0:Date.now(),u:Date.now()};save();if(location.hash==='#go')quiz();else location.hash='go'}
 /* ---------- ทำข้อสอบ ---------- */
 const tp=q=>{const t=(SUM[q.c]||[]).find(t=>t.id===q.t);return t?`<details class="tp in"><summary>สรุปเรื่อง ${esc(t.title)}</summary><div class="md">${t.html}</div></details>`:''};
 function quiz(){
@@ -109,8 +111,8 @@ function quiz(){
   clock();
 }
 let ck=0;function clock(){clearInterval(ck);const e=$('#clk');if(!e)return;const f=()=>{const s=(Date.now()-S.run.t0)/1000|0,x=$('#clk');if(!x)return clearInterval(ck);x.textContent=`${s/3600|0}:${String((s/60|0)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};f();ck=setInterval(f,1000)}
-function answer(i){const R=S.run,q=QM[R.ids[R.i]];if(R.done||(!R.mock&&R.p[q.id]!==undefined))return;R.p[q.id]=i;if(!R.mock)mark(q,i);else save();const y=scrollY;quiz();scrollTo(0,y);if(!R.mock){const e=$('.ex');if(e&&e.getBoundingClientRect().top>innerHeight-140)e.scrollIntoView({block:'center',behavior:'smooth'})}}
-function move(d){const R=S.run;if(d>0&&R.i+1>=R.ids.length&&R.mock&&!R.done){for(const id of R.ids)if(R.p[id]!==undefined)mark(QM[id],R.p[id]);R.done=1;R.t1=Date.now()}R.i=Math.max(0,R.i+d);save();quiz();scrollTo(0,0)}
+function answer(i){const R=S.run,q=QM[R.ids[R.i]];if(R.done||(!R.mock&&R.p[q.id]!==undefined))return;R.p[q.id]=i;R.u=Date.now();if(!R.mock)mark(q,i);else save();const y=scrollY;quiz();scrollTo(0,y);if(!R.mock){const e=$('.ex');if(e&&e.getBoundingClientRect().top>innerHeight-140)e.scrollIntoView({block:'center',behavior:'smooth'})}}
+function move(d){const R=S.run;if(d>0&&R.i+1>=R.ids.length&&R.mock&&!R.done){for(const id of R.ids)if(R.p[id]!==undefined)mark(QM[id],R.p[id]);R.done=1;R.t1=Date.now()}R.i=Math.max(0,R.i+d);R.u=Date.now();save();quiz();scrollTo(0,0)}
 function result(){const R=S.run,qs=R.ids.map(i=>QM[i]),ok=qs.filter(q=>R.p[q.id]===q.a).length,g={};
   for(const q of qs){const x=g[q.c]=g[q.c]||[0,0];x[1]++;if(R.p[q.id]===q.a)x[0]++}
   const wr=qs.filter(q=>R.p[q.id]!==undefined&&R.p[q.id]!==q.a);
