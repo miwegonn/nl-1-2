@@ -29,9 +29,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .b:disabled{opacity:.45;cursor:default}
 .sheet{background:#fff;color:#14172b;border-radius:14px;padding:16px;box-shadow:0 14px 34px #0a144a55}
 .sheet h2{font-size:16px;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}.sheet h2 span{font-weight:500;color:#4b5170}
-.dots{display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px}
-.dots a{aspect-ratio:1;border-radius:50%;border:1.5px solid #aab4e6;display:block}
-.dots a.d{background:#2346d8;border-color:#2346d8}.dots a.s{border-color:#2346d8}.dots a:hover{background:var(--yel);border-color:#14172b}
+.pgs{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.pgs a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 6px;padding:7px 0;color:#14172b;text-decoration:none;font-weight:500;font-size:14.5px;line-height:1.4}.pgs small{font-size:13px;font-weight:400;color:#4b5170;font-variant-numeric:tabular-nums}
+.pgs i{grid-column:1/-1;height:7px;border-radius:4px;background:#e1e6fa;overflow:hidden}.pgs i b{display:block;height:100%;background:#2346d8}.pgs a:hover span{color:#2346d8;text-decoration:underline}
 .key{font-size:13.5px;color:#4b5170;margin:10px 0 0!important}
 .sys{display:grid;gap:0;margin-top:14px;border-top:2px solid var(--ink)}
 .sys>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line);align-items:center}

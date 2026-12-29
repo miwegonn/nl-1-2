@@ -27,17 +27,17 @@ const due=()=>Q.filter(q=>{const r=st(q.id);return r&&!r[2]});
   store=d;save();if(/^#?(home)?$/.test(location.hash))route()}catch(e){}})();
 /* ---------- หน้าแรก ---------- */
 const TOS=CATS.reduce((a,c)=>a+c.tos,0);
+const SH={gen:'กฎหมาย สถิติ',er:'ฉุกเฉิน',id:'ติดเชื้อ',heme:'เลือด มะเร็ง',endo:'ต่อมไร้ท่อ',psy:'จิตเวช',neuro:'ประสาท',eye:'ตา',ent:'หู คอ จมูก',cvs:'หัวใจ',resp:'หายใจ',gi:'ทางเดินอาหาร',skin:'ผิวหนัง',msk:'กระดูกและข้อ',gu:'ไต นรีเวช',ob:'สูติ',ped:'เด็ก พัฒนาการ'};
 function home(){
-  const a=stat(Q),dots=[];
-  for(const c of CATS){const s=stat(byCat(c.id)),f=s.n?s.ok/s.n:0;for(let i=0;i<c.tos;i++)dots.push(`<a href="#exam-${c.id}" title="${esc(c.name)} ${c.tos} ข้อ" class="${i<Math.floor(f*c.tos+.001)?'d':s.d?'s':''}"></a>`)}
+  const a=stat(Q),rows=CATS.map(c=>{const s=stat(byCat(c.id));return`<a href="#exam-${c.id}" aria-label="${esc(c.name)} ตอบถูก ${s.ok} จาก ${s.n} ข้อ"><span>${SH[c.id]||esc(c.name)}</span><small>${s.ok}/${s.n}</small><i><b style="width:${s.n?s.ok/s.n*100:0}%"></b></i></a>`}).join('');
   const now=new Date(),d0=new Date(2027,0,4),w=Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-d0)/6048e5);
   const left=Math.ceil((new Date(2027,4,1)-now)/864e5),last=S.run&&S.run.ids&&S.run.i<S.run.ids.length;
   const nd=due().length;
-  app.innerHTML=`<section class="hero"><div class="w"><div><h1>คลังสอบ NL 1+2</h1><p>${left>0?`เหลือ ${left} วันถึงรอบ 1 พ.ค. 2570 · `:''}ข้อสอบเก่า ${Q.length.toLocaleString()} ข้อพร้อมเฉลย และสรุปทุกระบบตามตารางข้อสอบของ ศรว.</p>
+  app.innerHTML=`<section class="hero"><div class="w"><div><h1>NL1</h1><p>${left>0?`เหลือ ${left} วันถึงรอบ 1 พ.ค. 2570 · `:''}ข้อสอบเก่า ${Q.length.toLocaleString()} ข้อพร้อมเฉลย และสรุปทุกระบบตามตารางข้อสอบของ ศรว.</p>
   <div class="act">${last?`<a class="b y" href="#go">ทำต่อข้อ ${S.run.i+1}/${S.run.ids.length}</a>`:`<button class="b y" data-start="new20">เริ่ม 20 ข้อวันนี้</button>`}<a class="b g" href="#read">อ่านสรุป</a>${nd?`<a class="b g" href="#redo">ทำซ้ำข้อที่ผิด ${nd} ข้อ</a>`:''}</div></div>
-  <div class="sheet"><h2>กระดาษคำตอบ 250 ข้อ <span>ทำแล้ว ${a.d.toLocaleString()} ข้อ ถูก ${a.d?Math.round(a.ok/a.d*100):0}%</span></h2><div class="dots">${dots.join('')}</div><p class="key">แต่ละวงคือ 1 ข้อในสนามจริง เรียงตามระบบ วงจะทึบขึ้นตามสัดส่วนข้อที่คุณตอบถูก แตะเพื่อไปทำระบบนั้น</p></div></div></section>
+  <div class="sheet"><h2>ตอบถูกแล้วกี่ข้อ <span>${a.ok.toLocaleString()} จาก ${a.n.toLocaleString()} ข้อ</span></h2><div class="pgs">${rows}</div></div></div></section>
   <div class="w pad"><h2>แผนอ่าน 17 สัปดาห์</h2><div class="wk">${(window.WEEKS||[]).map((x,i)=>`<a href="${x.c?'#read-'+x.c:'#mock'}" class="${i===Math.max(0,w)?'now':''}"><small>สัปดาห์ ${i+1} · ${x.d}</small><b>${esc(x.t)}</b></a>`).join('')}</div>
-  <h2 class="sec">ทุกระบบ</h2><div class="sys">${CATS.map(c=>{const s=stat(byCat(c.id));return`<div><span><b>${esc(c.name)}</b><small>สนามจริง ${c.tos} ข้อ · คลัง ${s.n} ข้อ${s.d?` · ถูก ${s.ok}/${s.d}`:''}</small></span><span class="r"><a class="b" href="#read-${c.id}">สรุป</a><a class="b p" href="#exam-${c.id}">ทำข้อสอบ</a></span><span class="bar"><i style="width:${s.n?s.ok/s.n*100:0}%"></i><i style="width:${s.n?s.no/s.n*100:0}%"></i></span></div>`}).join('')}</div>
+  <h2 class="sec">ทุกระบบ</h2><div class="sys">${CATS.map(c=>{const s=stat(byCat(c.id));return`<div><span><b>${esc(c.name)}</b><small>สนามจริง ${c.tos} ข้อ · คลัง ${s.n} ข้อ${s.d?` · ถูก ${s.ok}/${s.d}`:''}</small></span><span class="r"><a class="b" href="#read-${c.id}">สรุป</a><a class="b p" href="#exam-${c.id}">ทำข้อสอบ</a></span></div>`}).join('')}</div>
   <p class="sec" style="color:var(--ink2);font-size:14.5px;max-width:46em">${esc(window.ABOUT||'')}</p></div>`;
   const n=$('.wk .now');if(n)n.parentNode.scrollLeft=n.offsetLeft-n.parentNode.offsetLeft-16;
 }

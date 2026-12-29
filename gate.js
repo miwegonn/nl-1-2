@@ -14,7 +14,7 @@ async function open_(raw){
 }
 const saved=get(K);
 if(saved){try{await open_(un(saved));return}catch(e){}}
-app.innerHTML='<form class="gate"><h1>คลังสอบ NL 1+2</h1><label for="pin">รหัสผ่าน</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="20"><button class="b y" type="submit">เข้าเว็บ</button><p class="msg" role="status">ใส่ครั้งเดียวต่อเครื่อง</p></form>';
+app.innerHTML='<form class="gate"><h1>NL1</h1><label for="pin">รหัสผ่าน</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="20"><button class="b y" type="submit">เข้าเว็บ</button><p class="msg" role="status">ใส่ครั้งเดียวต่อเครื่อง</p></form>';
 const f=app.querySelector('form'),i=f.querySelector('input'),m=f.querySelector('.msg'),b=f.querySelector('button');i.focus();
 f.onsubmit=async e=>{
   e.preventDefault();if(!i.value.trim())return;b.disabled=true;m.className='msg';m.textContent='กำลังเปิด…';
