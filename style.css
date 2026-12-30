@@ -122,6 +122,10 @@ fieldset{border:0;padding:0;margin:16px 0}legend{font:600 16px var(--h);margin-b
 .tk ul{margin:0;padding-left:18px}.tk li{margin:4px 0}
 .tks{max-width:760px;margin-top:26px}.tks h2{font-size:19px}
 
+.wy{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 4px}.wy span{flex-basis:100%;font-size:14.5px;color:var(--ink2)}
+.pre{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 14px}.pl li .r>small{color:var(--ink2);font-size:14px}
+.rv button.b{background:var(--edge)}
+
 .gate{max-width:340px;margin:min(16vh,120px) auto;padding:0 16px;display:grid;gap:12px}.gate h1{font:700 28px/1.3 var(--h);margin:0 0 8px}
 .gate .sub{margin:0 0 6px;color:var(--ink2)}
 .gate .msg{margin:0;font-size:14.5px;color:var(--ink2)}.gate .err{color:var(--bad)}
