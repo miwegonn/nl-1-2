@@ -127,7 +127,7 @@ const topic=(c,t,n,o,cn)=>`<details class="tp" data-t="${t.id}" ${o?'open':''}><
 function exam(c){
   if(!CM[c]){
     const ss={};for(const q of Q)for(const r of q.r||[])ss[r]=(ss[r]||0)+1;
-    const mo=['Jan','Apr','July','Sep','Oct'],k=Object.keys(ss).sort((a,b)=>{const[x,y]=a.split(' '),[u,v]=b.split(' ');return v-y||mo.indexOf(u)-mo.indexOf(x)});
+    const mo=['Jan','Apr','July','Sep','Oct','Nov','Year'],k=Object.keys(ss).sort((a,b)=>{const[x,y]=a.split(' '),[u,v]=b.split(' ');return v-y||mo.indexOf(u)-mo.indexOf(x)});
     const hot=Q.filter(q=>(q.r||[]).length>1).length;
     app.innerHTML=`<div class="w pad"><h1>Past questions</h1><div class="act"><button class="b y" data-start="hot">Repeated questions (${hot})</button><button class="b" data-start="new20">20 new questions</button><button class="b" data-start="er">Emergencies</button><button class="b" data-start="tx">Treatment</button>${stars().length?`<button class="b" data-start="bm">Saved (${stars().length})</button>`:''}</div>
     <h2 class="sec">Search questions</h2><div class="tools"><input type="search" id="qq" placeholder="e.g. pheochromocytoma, DKA" aria-label="Search questions"></div><div id="qr"></div>
@@ -162,7 +162,7 @@ function quiz(){
   if(R.i>=R.ids.length)return result();
   const q=QM[R.ids[R.i]],p=R.p[q.id],shown=!R.mock&&p!==undefined||R.done;
   app.innerHTML=`<div class="q"><div class="qh"><span>${esc(R.title)}</span><span style="margin-left:auto">${R.i+1}/${R.ids.length}</span>${R.mock&&!R.done?`<span id="clk"></span>`:''}<span class="pg"><i style="width:${(R.i+1)/R.ids.length*100}%"></i></span>
-  ${R.mock&&!R.done?'':`<span class="tag">${esc(CM[q.c].name)}</span><span class="tag">${TASK[q.k]||''}</span>${(q.r||[]).length?`<span class="tag ${q.r.length>1?'hot':''}">${q.r.length>1?`Asked ${q.r.length} times: `:''}${q.r.join(', ')}</span>`:q.u?`<span class="tag">Tutorial set</span>`:''}`}</div>
+  ${R.mock&&!R.done?'':`<span class="tag">${esc(CM[q.c].name)}</span><span class="tag">${TASK[q.k]||''}</span>${(q.r||[]).length?`<span class="tag ${q.r.length>1?'hot':''}">${q.r.length>1?`Asked ${q.r.length} times: `:''}${q.r.join(', ')}</span>`:q.u===1?`<span class="tag">Tutorial set</span>`:''}`}</div>
   <div class="stem">${esc(q.s)}</div>${q.img?`<img class="qi" src="${q.img}" alt="Question image" data-z>`:''}
   <div class="op">${q.o.map((o,i)=>`<button data-o="${i}" ${shown?'disabled':''} class="${shown?(i===q.a?'ok':i===p?'no':''):(i===p?'sel':'')}"><i>${L[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>
   ${shown?`<div class="ex" lang="th" aria-live="polite"><h3>${p===undefined?'Skipped. Answer '+L[q.a]:p===q.a?'Correct':'Answer '+L[q.a]}: ${esc(q.o[q.a])}</h3><p>${inl(q.e||'')}</p>${q.n?`<p class="note">${inl(q.n)}</p>`:''}<p class="src">${q.v?'Matches the answer circled in class':'Answered by Claude, not checked against a teacher'}</p>${tp(q)}</div>`:''}
