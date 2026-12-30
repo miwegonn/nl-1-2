@@ -26,8 +26,8 @@ async function openSite() {
   NL = window.NL; NL.paint = paint; nav.style.visibility = ''; NL.onSave(() => { if (!user) return; dirty = true; clearTimeout(tm); tm = setTimeout(quiet, 3000); });
 }
 function gate(msg = '', err = false, other = false) {
-  nav.style.visibility = 'hidden'; main.innerHTML = '<div class="gate"><h1>NL1</h1><p class="sub">เข้าด้วยบัญชี Google แล้วความคืบหน้าจะตามไปทุกเครื่องให้เอง</p><button class="b y" type="button"></button><p class="msg" role="status"></p></div>';
-  const b = main.querySelector('button'), m = main.querySelector('.msg'); b.textContent = other ? 'ใช้บัญชีอื่น' : 'เข้าด้วย Google'; b.disabled = busy; b.onclick = login; m.textContent = msg; if (err) m.classList.add('err');
+  nav.style.visibility = 'hidden'; main.innerHTML = '<div class="gate"><h1>NL1</h1><p class="sub">Sign in with Google and your progress follows you to every device.</p><button class="b y" type="button"></button><p class="msg" role="status"></p></div>';
+  const b = main.querySelector('button'), m = main.querySelector('.msg'); b.textContent = other ? 'Use another account' : 'Sign in with Google'; b.disabled = busy; b.onclick = login; m.textContent = msg; if (err) m.classList.add('err');
 }
 
 /* ---------- ซิงก์ ---------- */
@@ -35,7 +35,7 @@ function say(t, b = false) { note = t; bad = b; NL ? paint() : gate(t, b); }
 function paint() {
   const el = document.getElementById('acct'); if (!el || !user) return;
   el.textContent = ''; const p = document.createElement('p'), b = document.createElement('button'), s = document.createElement('p');
-  p.textContent = user.email || user.displayName || 'บัญชี Google'; b.type = 'button'; b.className = 'lk'; b.textContent = 'ออกจากระบบ'; b.onclick = out; b.disabled = busy;
+  p.textContent = user.email || user.displayName || 'Google account'; b.type = 'button'; b.className = 'lk'; b.textContent = 'Sign out'; b.onclick = out; b.disabled = busy;
   s.setAttribute('role', 'status'); s.className = bad ? 'warn' : ''; s.textContent = note; el.append(s, p, b);
 }
 
@@ -49,10 +49,10 @@ async function sync() {
       const now = JSON.stringify(NL.data()); if (now !== before) t.set(ref, { j: now, t: Date.now() });
     });
     if (g !== gen) return;
-    say('ซิงก์แล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'); if (got) NL.refresh();
+    say('Synced at ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })); if (got) NL.refresh();
   } catch (e) {
     if (e?.code === 'stale') return; dirty = true;
-    say(e?.code === 'permission-denied' ? 'บัญชีนี้ไม่มีสิทธิ์ซิงก์แล้ว คำตอบยังอยู่ในเครื่องนี้' : 'ซิงก์ไม่สำเร็จ คำตอบยังอยู่ในเครื่องนี้ จะลองใหม่เมื่อต่อเน็ตได้', true); throw e;
+    say(e?.code === 'permission-denied' ? 'This account can no longer sync. Your answers are still on this device.' : 'Could not sync. Your answers are safe on this device and will sync when you are back online.', true); throw e;
   }
 }
 let chain = Promise.resolve();
@@ -64,32 +64,32 @@ addEventListener('online', () => user && quiet());
 
 const inApp = /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
 async function login() {
-  if (inApp) return say('เบราว์เซอร์ในแอปนี้ล็อกอิน Google ไม่ได้ เปิดลิงก์ใน Safari หรือ Chrome แทน', true);
+  if (inApp) return say('Google sign-in does not work inside this app. Open the link in Safari or Chrome.', true);
   const pr = new F.GoogleAuthProvider(); pr.setCustomParameters({ prompt: 'select_account' });
-  const pop = F.signInWithPopup(auth, pr); busy = true; gate('รอเลือกบัญชีในหน้าต่าง Google…');
+  const pop = F.signInWithPopup(auth, pr); busy = true; gate('Choose your account in the Google window…');
   try { await pop; busy = false; } catch (e) {
     const c = e?.code || ''; busy = false;
-    gate(/popup-closed|cancelled-popup/.test(c) ? '' : /popup-blocked/.test(c) ? 'เบราว์เซอร์บล็อกหน้าต่างล็อกอิน อนุญาต popup แล้วลองใหม่' : /network/.test(c) ? 'ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง' : 'ล็อกอินไม่สำเร็จ (' + (c || 'ไม่ทราบสาเหตุ') + ')', !/popup-closed|cancelled-popup/.test(c));
+    gate(/popup-closed|cancelled-popup/.test(c) ? '' : /popup-blocked/.test(c) ? 'The browser blocked the sign-in window. Allow pop-ups and try again.' : /network/.test(c) ? 'No connection. Try again.' : 'Sign-in failed (' + (c || 'unknown error') + ')', !/popup-closed|cancelled-popup/.test(c));
   }
 }
 // ออกจากระบบ: ส่งขึ้นคลาวด์ให้ครบก่อน แล้วล้างเครื่องนี้ กันความคืบหน้าของคนละบัญชีปนกัน
 async function out() {
-  busy = true; clearTimeout(tm); say('กำลังบันทึก…');
-  try { await run(); } catch { busy = false; return say('ยังออกจากระบบไม่ได้ เพราะคำตอบล่าสุดยังไม่ขึ้นคลาวด์ ต่อเน็ตแล้วลองใหม่', true); }
-  try { await F.signOut(auth); NL.clear(); ls.set(OWN); ls.set(KEY); location.replace('./'); return; } catch { say('ออกจากระบบไม่สำเร็จ ลองใหม่', true); }
+  busy = true; clearTimeout(tm); say('Saving…');
+  try { await run(); } catch { busy = false; return say('Not signed out yet: your latest answers have not been saved online. Reconnect and try again.', true); }
+  try { await F.signOut(auth); NL.clear(); ls.set(OWN); ls.set(KEY); location.replace('./'); return; } catch { say('Could not sign out. Try again.', true); }
   busy = false; paint();
 }
 F.onAuthStateChanged(auth, async u => {
   gen++; user = u; busy = false;
   if (!u) { if (!NL) gate(); return; }
   if (NL) { if (ls.get(OWN) !== u.uid) location.reload(); return; }
-  main.innerHTML = '<p class="load">กำลังโหลดข้อสอบ…</p>'; const g = gen;
+  main.innerHTML = '<p class="load">Loading questions…</p>'; const g = gen;
   try { await openSite(); } catch (e) {
     if (g !== gen) return;
-    if (e?.code === 'permission-denied') return gate('บัญชี ' + u.email + ' ยังไม่มีสิทธิ์เปิดเว็บนี้', true, true);
-    return gate('โหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้านี้', true);
+    if (e?.code === 'permission-denied') return gate(u.email + ' does not have access to this site.', true, true);
+    return gate('Could not load. Check your connection and refresh.', true);
   }
   if (g !== gen || !NL) return;
-  const o = ls.get(OWN); if (o && o !== u.uid) NL.clear(); ls.set(OWN, u.uid); say('กำลังซิงก์…'); quiet(); NL.refresh();
+  const o = ls.get(OWN); if (o && o !== u.uid) NL.clear(); ls.set(OWN, u.uid); say('Syncing…'); quiet(); NL.refresh();
 });
 nav.style.visibility = 'hidden';
