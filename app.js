@@ -141,15 +141,18 @@ function read(c,open){
 const doneBtns=(c,t,n)=>{const k=topicTodo(c,t).length,rd=isRead(c,t);return`<p class="k act" data-rd="${c}:${t}">${rd?`<button class="b ${k?'y':''}" data-start="pt:${c}:${t}">Do ${N(k||n,'question')}</button><button class="b did" data-read="${c}:${t}" aria-pressed="true">Read</button>`:`<button class="b y" data-read="${c}:${t}" data-go="1">Finished, do ${N(k||n,'question')}</button><button class="b" data-read="${c}:${t}" aria-pressed="false">Mark as read</button>`}</p>`};
 const topic=(c,t,n,o,cn)=>`<details class="tp" data-t="${t.id}" ${o?'open':''}><summary>${esc(t.title)}${n?`<small>${N(n,'question')}</small>`:cn?`<small>${esc(cn)}</small>`:''}</summary><div class="md" lang="th">${n&&!isRead(c,t.id)&&preQ(c,t.id).length>=8?`<p class="k pre" lang="en"><span>Know this topic already?</span><button class="b" data-start="pre:${c}:${t.id}">Try 5 questions first</button></p>`:''}${t.html}${tset(c,t.id)}${n?`${doneBtns(c,t.id,n)}`:''}</div></details>`;
 /* ---------- เลือกข้อสอบ ---------- */
+// รอบสอบเก็บเป็น '1 Apr 68' = NL1, '2 Apr 68' = NL2; q.x=2 คือข้อจากชุด NL2
+const rds=(q,n)=>(q.r||[]).filter(r=>+r[0]===n).map(r=>r.slice(2)),exOf=q=>(q.r||[]).length?[1,2].filter(n=>rds(q,n).length):[q.x||1];
+const asked=q=>{const n=(q.r||[]).length;return(n>1?`<span class="tag hot">Asked ${n} times</span>`:'')+(n?exOf(q).map(e=>`<span class="tag ex${e}">NL${e}: ${rds(q,e).join(', ')}</span>`).join(''):`<span class="tag ex${q.x||1}">NL${q.x||1} ${q.u===1?'tutorial set':'(round unknown)'}</span>`)};
 function exam(c){
   if(!CM[c]){
     const ss={};for(const q of Q)for(const r of q.r||[])ss[r]=(ss[r]||0)+1;
-    const mo=['Jan','Apr','July','Sep','Oct','Nov','Year'],k=Object.keys(ss).sort((a,b)=>{const[x,y]=a.split(' '),[u,v]=b.split(' ');return v-y||mo.indexOf(u)-mo.indexOf(x)});
+    const mo=['Jan','Apr','July','Sep','Oct','Nov','Year'],k=Object.keys(ss).sort((a,b)=>{const[,x,y]=a.split(' '),[,u,v]=b.split(' ');return v-y||mo.indexOf(u)-mo.indexOf(x)});
     const hot=Q.filter(q=>(q.r||[]).length>1).length;
     app.innerHTML=`<div class="w pad"><h1>Past questions</h1><div class="act"><button class="b y" data-start="hot">Repeated questions (${hot})</button><button class="b" data-start="new20">20 new questions</button><button class="b" data-start="er">Emergencies</button><button class="b" data-start="tx">Treatment</button>${stars().length?`<button class="b" data-start="bm">Saved (${stars().length})</button>`:''}</div>
     <h2 class="sec">Search questions</h2><div class="tools"><input type="search" id="qq" placeholder="e.g. pheochromocytoma, DKA" aria-label="Search questions"></div><div id="qr"></div>
     <h2 class="sec">By system</h2><div class="opt" style="margin-top:14px">${CATS.map(x=>`<a class="chip" href="#exam-${x.id}">${esc(x.name)} (${byCat(x.id).length})</a>`).join('')}</div>
-    <h2 class="sec">By exam round</h2><div class="opt" style="margin-top:14px">${k.map(r=>`<button class="chip" data-start="r:${r}">${r} (${ss[r]})</button>`).join('')}</div></div>`;
+    <h2 class="sec">By exam round</h2>${[1,2].map(n=>`<h3 class="exh">NL${n} <span>${n===1?'Basic science':'Clinical'}, ${N(Q.filter(q=>exOf(q).includes(n)).length,'question')}</span></h3><div class="opt">${k.filter(r=>+r[0]===n).map(r=>`<button class="chip" data-start="r:${r}">${r.slice(2)} (${ss[r]})</button>`).join('')}</div>`).join('')}</div>`;
     $('#qq').oninput=e=>{const v=e.target.value.trim().toLowerCase();const r=v.length<2?[]:Q.filter(q=>(q.s+' '+q.o.join(' ')).toLowerCase().includes(v));
       $('#qr').innerHTML=v.length<2?'':r.length?`<p>${N(r.length,'question')} found <button class="b" data-ids="${r.map(q=>q.id).join(' ')}">Do them all</button></p>`:'<p>No question matches that search.</p>'};
     return}
@@ -168,7 +171,7 @@ function pick(k){const[p,x,y]=k.split(':');
   if(k==='mx'){const m=mixSet();return[shuf([...m.o,...m.n]),'Weekly mixed set',1,{mx:mxAt(),old:m.o.map(q=>q.id)}]}
   if(p==='pre')return[shuf(preQ(x,y)).slice(0,5),'Try first: '+TT(x,y),1,{pre:x+'-'+y}];
   if(p==='why')return[shuf(due().filter(q=>why(q.id)===+x)),'Weak questions: '+WHY[x][0].toLowerCase()];
-  if(p==='r')return[Q.filter(q=>(q.r||[]).includes(x)),x+' round'];
+  if(p==='r')return[Q.filter(q=>(q.r||[]).includes(x)),`NL${x[0]} ${x.slice(2)}`];
   if(p==='c')return[byCat(x),CM[x].name];if(p==='cn'){const n=byCat(x).filter(q=>!st(q.id));return[n.length?n:byCat(x),CM[x].name]}
   if(p==='cw')return[due().filter(q=>q.c===x),CM[x].name+': weak questions'];
   if(p==='pd'){const v=PLAN[+x][+y],n=left(v);return[(n.length?n:v[3]).map(i=>QM[i]).filter(Boolean),TT(v[0],v[1]),1]}
@@ -186,7 +189,7 @@ function quiz(){
   if(R.i>=R.ids.length)return result();
   const q=QM[R.ids[R.i]],p=R.p[q.id],shown=!R.mock&&p!==undefined||R.done;
   app.innerHTML=`<div class="q"><div class="qh"><span>${esc(R.title)}</span><span style="margin-left:auto">${R.i+1}/${R.ids.length}</span>${R.mock&&!R.done?`<span id="clk"></span>`:''}<span class="pg"><i style="width:${(R.i+1)/R.ids.length*100}%"></i></span>
-  ${(R.mock&&!R.done)||(R.mx&&!shown)?'':`${R.mx?`<span class="tag">${esc(TT(q.c,q.t))}</span>`:''}<span class="tag">${esc(CM[q.c].name)}</span><span class="tag">${TASK[q.k]||''}</span>${(q.r||[]).length?`<span class="tag ${q.r.length>1?'hot':''}">${q.r.length>1?`Asked ${q.r.length} times: `:''}${q.r.join(', ')}</span>`:q.u===1?`<span class="tag">Tutorial set</span>`:''}`}</div>
+  ${(R.mock&&!R.done)||(R.mx&&!shown)?'':`${R.mx?`<span class="tag">${esc(TT(q.c,q.t))}</span>`:''}<span class="tag">${esc(CM[q.c].name)}</span><span class="tag">${TASK[q.k]||''}</span>${asked(q)}`}</div>
   <div class="stem">${esc(q.s)}</div>${q.img?`<img class="qi" src="${q.img}" alt="Question image" data-z>`:''}
   <div class="op">${q.o.map((o,i)=>`<button data-o="${i}" ${shown?'disabled':''} class="${shown?(i===q.a?'ok':i===p?'no':''):(i===p?'sel':'')}"><i>${L[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>
   ${shown?`<div class="ex" lang="th" aria-live="polite"><h3>${p===undefined?'Skipped. Answer '+L[q.a]:p===q.a?'Correct':'Answer '+L[q.a]}: ${esc(q.o[q.a])}</h3><p>${inl(q.e||'')}</p>${q.n?`<p class="note">${inl(q.n)}</p>`:''}<p class="src">${q.v?'Matches the answer circled in class':'Answered by Claude, not checked against a teacher'}</p>${p!==undefined&&p!==q.a?`<div class="wy" lang="en" role="group" aria-label="Why did you miss it?"><span>Why did you miss it?</span>${[1,2,3].map(n=>`<button class="chip ${why(q.id)===n?'on':''}" data-why="${n}" aria-pressed="${why(q.id)===n}">${WHY[n][0]}</button>`).join('')}</div>`:''}${tp(q)}</div>`:''}
