@@ -77,17 +77,17 @@ function todayCard(){
 function plan(){
   const t=today(),wk=[];PLAN.forEach((d,i)=>{const m=dayAt(i).getDay()===1;if(!i||m)wk.push([]);wk[wk.length-1].push(i)});
   const op=new Set([...document.querySelectorAll('.wkd[open]')].map(e=>e.dataset.w)),first=!op.size;
-  app.innerHTML=`<div class="w pad"><h1>Daily plan</h1><p style="max-width:42em;color:var(--ink2)">Read the summary, then do that topic's questions the same day. Each day takes about 50 minutes at 2 minutes per question. Unfinished work moves to the next day's list until it is done. Questions you miss or skip come back the next day and again 7 days later, up to ${RMAX} a day.</p>
+  app.innerHTML=`<div class="w pad"><h1>Daily plan</h1><p style="max-width:42em;color:var(--ink2)">Read the summary, then do that topic's questions the same day. Each day takes about 70 minutes at 2 minutes per question. Basic science topics are spread through the systems they belong to. Unfinished work moves to the next day's list until it is done. Questions you miss or skip come back the next day and again 7 days later, up to ${RMAX} a day.</p>
   ${wk.map((w,k)=>{const xs=w.flatMap(i=>PLAN[i]),l=load(xs),cur=w.includes(Math.max(0,t)),dn=w.filter(i=>!PLAN[i].some(undone)).length;return`<details class="tp wkd" data-w="${k}" ${(first?cur:op.has(''+k))?'open':''}><summary>${dm(w[0])} – ${dm(w[w.length-1])}<small>${dn===w.length?'Done':`${dn}/${w.length} days done`} · ${[...new Set(xs.map(x=>SH[x[0]]))].join(', ')}</small></summary>${w.map(i=>{const y=load(PLAN[i]),late=i<t&&(y.r||y.q);return`<section class="dy ${i===t?'now':''}"><h3>${dl(i)}${i===t?', today':''} <span class="${late?'late':''}">${y.r||y.q?(late?'Left: ':'')+ltxt(y):'Done'}</span></h3><ul class="pl">${rowsOf(i)}</ul></section>`}).join('')}</details>`}).join('')}
   <h2 class="sec">Revision weeks</h2><div class="sys" style="display:block">${BL().map(b=>`<div><span><b>${esc(b.t)}</b><small>${dm(b.i)} – ${dm(Math.min(b.i+6,PLAN.length+39))}</small></span>${goBtn(b.go,'')}</div>`).join('')}</div></div>`;
   if(first){const e=$('.dy.now');if(e)e.scrollIntoView()}
 }
 // ภาพรวม: แต่ละระบบอยู่ช่วงวันไหน แล้วต่อด้วยช่วงทบทวน
-const segs=()=>{const m={},o=[];PLAN.forEach((d,i)=>d.forEach(x=>{if(!m[x[0]])o.push(m[x[0]]={c:x[0],a:i});m[x[0]].z=i}));
+const segs=()=>{const m={},o=[];PLAN.forEach((d,i)=>d.forEach(x=>{if(x[0]==='basic')return;if(!m[x[0]])o.push(m[x[0]]={c:x[0],a:i});m[x[0]].z=i}));
   return[...o.map(s=>({h:'#read-'+s.c,s:`${dm(s.a)} – ${dm(s.z)}`,t:SH[s.c],a:s.a,z:s.z})),...BL().map(b=>({h:'#plan',s:`${dm(b.i)} – ${dm(Math.min(b.i+6,PLAN.length+39))}`,t:b.t,a:b.i,z:b.i+6}))]};
 /* ---------- หน้าแรก ---------- */
 const TOS=CATS.reduce((a,c)=>a+c.tos,0);
-const SH={gen:'Law & statistics',er:'Emergency',id:'Infection',heme:'Blood & cancer',endo:'Endocrine',psy:'Psychiatry',neuro:'Neurology',eye:'Eye',ent:'ENT',cvs:'Cardiovascular',resp:'Respiratory',gi:'GI & surgery',skin:'Skin',msk:'Bone & joint',gu:'Renal & gyn',ob:'Obstetrics',ped:'Pediatrics'};
+const SH={basic:'Basic science',gen:'Law & statistics',er:'Emergency',id:'Infection',heme:'Blood & cancer',endo:'Endocrine',psy:'Psychiatry',neuro:'Neurology',eye:'Eye',ent:'ENT',cvs:'Cardiovascular',resp:'Respiratory',gi:'GI & surgery',skin:'Skin',msk:'Bone & joint',gu:'Renal & gyn',ob:'Obstetrics',ped:'Pediatrics'};
 function home(){
   const a=stat(Q),rows=CATS.map(c=>{const s=stat(byCat(c.id));return`<a href="#exam-${c.id}" aria-label="${esc(c.name)} ${s.ok} of ${s.n} correct"><span>${SH[c.id]||esc(c.name)}</span><small>${s.ok}/${s.n}</small><i><b style="width:${s.n?s.ok/s.n*100:0}%"></b></i></a>`}).join('');
   const now=new Date(),t0=Math.max(0,today());
@@ -162,7 +162,7 @@ function quiz(){
   if(R.i>=R.ids.length)return result();
   const q=QM[R.ids[R.i]],p=R.p[q.id],shown=!R.mock&&p!==undefined||R.done;
   app.innerHTML=`<div class="q"><div class="qh"><span>${esc(R.title)}</span><span style="margin-left:auto">${R.i+1}/${R.ids.length}</span>${R.mock&&!R.done?`<span id="clk"></span>`:''}<span class="pg"><i style="width:${(R.i+1)/R.ids.length*100}%"></i></span>
-  ${R.mock&&!R.done?'':`<span class="tag">${esc(CM[q.c].name)}</span><span class="tag">${TASK[q.k]||''}</span>${(q.r||[]).length?`<span class="tag ${q.r.length>1?'hot':''}">${q.r.length>1?`Asked ${q.r.length} times: `:''}${q.r.join(', ')}</span>`:''}`}</div>
+  ${R.mock&&!R.done?'':`<span class="tag">${esc(CM[q.c].name)}</span><span class="tag">${TASK[q.k]||''}</span>${(q.r||[]).length?`<span class="tag ${q.r.length>1?'hot':''}">${q.r.length>1?`Asked ${q.r.length} times: `:''}${q.r.join(', ')}</span>`:q.u?`<span class="tag">Tutorial set</span>`:''}`}</div>
   <div class="stem">${esc(q.s)}</div>${q.img?`<img class="qi" src="${q.img}" alt="Question image" data-z>`:''}
   <div class="op">${q.o.map((o,i)=>`<button data-o="${i}" ${shown?'disabled':''} class="${shown?(i===q.a?'ok':i===p?'no':''):(i===p?'sel':'')}"><i>${L[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>
   ${shown?`<div class="ex" lang="th" aria-live="polite"><h3>${p===undefined?'Skipped. Answer '+L[q.a]:p===q.a?'Correct':'Answer '+L[q.a]}: ${esc(q.o[q.a])}</h3><p>${inl(q.e||'')}</p>${q.n?`<p class="note">${inl(q.n)}</p>`:''}<p class="src">${q.v?'Matches the answer circled in class':'Answered by Claude, not checked against a teacher'}</p>${tp(q)}</div>`:''}
