@@ -8,6 +8,11 @@ const V = new URL(import.meta.url).search; // เลขรุ่น กันเ
 const main = document.getElementById('app'), nav = document.querySelector('.top nav');
 let NL, user, busy = false, dirty = false, tm = 0, note = '', bad = false, gen = 0;
 
+// ลิงก์ #w-<รหัส 32 ตัว> เปิดครั้งเดียวเพื่อเชื่อม widget แล้วเอารหัสออกจากแถบที่อยู่ทันที
+const WK = 'nl12:w', link = /^#w-([0-9a-f]{32})$/.exec(location.hash);
+if (link) { ls.set(WK, link[1]); history.replaceState(null, '', location.pathname + location.search); }
+let wk = null, sent = '';
+
 /* ---------- เปิดเนื้อหา: data.bin เข้ารหัสไว้ กุญแจอยู่ใน Firestore และให้เฉพาะบัญชีที่อนุญาต ---------- */
 const file = fetch('data.bin' + V).then(r => { if (!r.ok) throw { code: 'network' }; return r.arrayBuffer(); }); file.catch(() => {});
 async function unlock(k) {
@@ -50,10 +55,21 @@ async function sync() {
     });
     if (g !== gen) return;
     say('Synced at ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })); if (got) NL.refresh();
+    widget().catch(e => { if (ls.get(WK)) say(e?.code === 'permission-denied' ? 'Synced. The widget is not connected yet: publish the new database rules in Firebase first.' : 'Synced. The widget could not connect, trying again in a minute.', true); });
   } catch (e) {
     if (e?.code === 'stale') return; dirty = true;
     say(e?.code === 'permission-denied' ? 'This account can no longer sync. Your answers are still on this device.' : 'Could not sync. Your answers are safe on this device and will sync when you are back online.', true); throw e;
   }
+}
+// ส่งเฉพาะตัวเลขสรุปไปที่ pub/{รหัส} ให้ widget อ่าน รหัสเก็บไว้ในบัญชี ทุกเครื่องที่ล็อกอินจึงส่งให้เหมือนกัน
+async function widget() {
+  if (!user || !NL || busy) return; const g = gen, ref = F.doc(db, 'users', user.uid, 'nl1', 'widget'), want = ls.get(WK);
+  if (want && want !== wk) { await F.runTransaction(db, async t => { t.set(ref, { k: want }); }); wk = want; sent = ''; }
+  if (wk === null) wk = (await F.getDoc(ref)).data()?.k || '';
+  if (!wk || g !== gen || busy) return;
+  const s = JSON.stringify(NL.sum()); if (s === sent) return;
+  await F.runTransaction(db, async t => { t.set(F.doc(db, 'pub', wk), { j: JSON.stringify({ ...JSON.parse(s), at: Date.now() }) }); });
+  sent = s; if (want) { ls.set(WK); say('Synced. The widget is connected.'); }
 }
 let chain = Promise.resolve();
 const run = () => (chain = chain.catch(() => {}).then(sync));

@@ -11,5 +11,12 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if ok() && request.auth.uid == uid;
     }
+    // ตัวเลขสรุปให้ widget: อ่านได้เฉพาะคนที่รู้รหัส 32 ตัว ไล่ดูรายการไม่ได้ และเขียนได้เฉพาะบัญชีที่อนุญาต
+    match /pub/{key} {
+      allow get: if key.size() == 32;
+      allow create, update: if ok() && key.size() == 32
+        && request.resource.data.keys().hasOnly(['j']) && request.resource.data.j is string && request.resource.data.j.size() < 4000;
+      allow delete: if ok();
+    }
   }
 }

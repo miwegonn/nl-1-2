@@ -24,7 +24,9 @@ const merge=v=>{let n=0;for(const k in v.a||{})if(Array.isArray(v.a[k])&&(!S.a[k
   // ชุดที่ทำค้าง: ใช้ของเครื่องที่แตะล่าสุด แต่ไม่สลับชุดระหว่างกำลังทำอยู่
   if(v.r&&v.r.ids&&(v.r.u||0)>((S.run||{}).u||0)&&location.hash!=='#go'){S.run=v.r;n++}if(n)local();return n};
 const atHome=()=>/^#?(home)?$/.test(location.hash);
-window.NL={merge,data:()=>({a:S.a,b:S.b,r:S.run}),onSave:f=>sinks.push(f),clear(){S={a:{},b:{},run:null};local()},refresh(){if(atHome())route()},count:()=>Object.keys(S.a).length,paint:null};
+window.NL={merge,data:()=>({a:S.a,b:S.b,r:S.run}),onSave:f=>sinks.push(f),clear(){S={a:{},b:{},run:null};local()},refresh(){if(atHome())route()},count:()=>Object.keys(S.a).length,paint:null,
+  // ตัวเลขสรุปให้ widget: ทั้งหมด, ทำแล้ว, ถูก, และข้อที่เหลือของแต่ละวันในแผน (ไม่มีโจทย์หรือคำตอบ)
+  sum(){const a=stat(Q);return{n:a.n,d:a.d,ok:a.ok,s:`${P0[0]}-${P0[1]+1}-${P0[2]}`,p:PLAN.map(d=>load(d).q)}}};
 // a[id]=[ถูก,ผิด,ล่าสุดถูกไหม,เวลา,ตัวเลือกล่าสุด(-1=ข้าม),รอบทบทวน(0,1; 2=แม่น),วันครบกำหนด,ทบทวนแล้ววันนี้,สถานะก่อนข้าม]
 // ผิดหรือข้าม = ยังไม่แม่น: กลับมาวันถัดไป ถูกแล้วรออีก 7 วัน ถูกอีกครั้งถือว่าแม่น; ทำก่อนกำหนดไม่นับรอบ
 const rv=r=>!r?null:r.length<6?(r[2]?null:[0,dayOf(r[3])+1]):r[5]===2?null:[r[5],r[6]];
