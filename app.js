@@ -138,7 +138,7 @@ function read(c,open){
     const r=[];for(const x of CATS)for(const t of SUM[x.id]||[])if((t.title+' '+t.html.replace(/<[^>]+>/g,' ')+' '+JSON.stringify(trk(x.id,t.id))).toLowerCase().includes(v))r.push(topic(x.id,t,0,false,x.name));
     $('#tl').innerHTML=r.length?r.slice(0,40).join(''):`<p>No summary mentions “${esc(e.target.value)}”.</p>`};
   const on=$('.chip.on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.offsetLeft-16;
-  if(open){const e=$(`.tp[data-t="${open}"]`);if(e)e.scrollIntoView()}
+  figs();if(open){const e=$(`.tp[data-t="${open}"]`);if(e)e.scrollIntoView()}
 }
 const doneBtns=(c,t,n)=>{const k=topicTodo(c,t).length,rd=isRead(c,t);return`<p class="k act" data-rd="${c}:${t}">${rd?`<button class="b ${k?'y':''}" data-start="pt:${c}:${t}">Do ${N(k||n,'question')}</button><button class="b did" data-read="${c}:${t}" aria-pressed="true">Read</button>`:`<button class="b y" data-read="${c}:${t}" data-go="1">Finished, do ${N(k||n,'question')}</button><button class="b" data-read="${c}:${t}" aria-pressed="false">Mark as read</button>`}</p>`};
 const topic=(c,t,n,o,cn)=>`<details class="tp" data-t="${t.id}" ${o?'open':''}><summary>${esc(t.title)}${n?`<small>${N(n,'question')}</small>`:cn?`<small>${esc(cn)}</small>`:''}</summary><div class="md" lang="th">${n&&!isRead(c,t.id)&&preQ(c,t.id).length>=8?`<p class="k pre" lang="en"><span>Know this topic already?</span><button class="b" data-start="pre:${c}:${t.id}">Try 5 questions first</button></p>`:''}${t.html}${tset(c,t.id)}${n?`${doneBtns(c,t.id,n)}`:''}</div></details>`;
@@ -201,8 +201,9 @@ function quiz(){
   </div><div class="foot"><div><button class="b s" data-a="prev" aria-label="Previous question" ${R.i?'':'disabled'}>←</button><button class="b s" data-a="bm" aria-pressed="${!!S.b[q.id]>0}" aria-label="Save this question" style="${S.b[q.id]>0?'background:var(--acc);color:var(--on)':''}">★</button><button class="b ${shown||p!==undefined?'p':''}" data-a="next">${R.i+1<R.ids.length?(shown||p!==undefined?'Next':'Skip'):R.mock&&!R.done?'Submit':shown?'See results':'Skip'}</button></div></div>`;
   figs();clock();
 }
-// รูปประกอบในเฉลย: เก็บครั้งเดียวใน FIG ใช้ซ้ำได้หลายข้อ แตะเพื่อขยาย
-const figs=()=>{for(const e of document.querySelectorAll('figure[data-f]')){const f=(window.FIG||{})[e.dataset.f];if(!f){e.remove();continue}
+// รูปประกอบในเฉลยและสรุป: เก็บครั้งเดียวใน FIG ใช้ซ้ำได้ แตะเพื่อขยาย วาดเฉพาะที่เปิดดูอยู่ (หัวข้อที่พับไว้วาดตอนกดเปิด)
+document.addEventListener('toggle',e=>{if(e.target.open)figs()},true);
+const figs=()=>{for(const e of document.querySelectorAll('figure[data-f]:empty')){if(e.closest('details:not([open])'))continue;const f=(window.FIG||{})[e.dataset.f];if(!f){e.remove();continue}
   e.innerHTML=(f.s||`<img src="${f.u}" alt="${esc(f.c)}" loading="lazy" referrerpolicy="no-referrer" data-z>`)+`<figcaption>${esc(f.c)}${f.by?` <a href="${f.l}" target="_blank" rel="noopener">${esc(f.by)}</a>`:''}</figcaption>`;
   const i=e.querySelector('img');if(i)i.onerror=()=>e.remove()}};
 let ck=0;function clock(){clearInterval(ck);const e=$('#clk');if(!e)return;const f=()=>{const s=(Date.now()-S.run.t0)/1000|0,x=$('#clk');if(!x)return clearInterval(ck);x.textContent=`${s/3600|0}:${String((s/60|0)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};f();ck=setInterval(f,1000)}
